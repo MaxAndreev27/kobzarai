@@ -324,7 +324,8 @@ class RetrievalTests(unittest.TestCase):
 
     def test_retrieval_cases_find_the_expected_source_fragment(self):
         project = Path(__file__).resolve().parents[1]
-        corpus = retrieval.load_corpus(retrieval.CORPUS.read_bytes())
+        corpus_path = project.parent / "backend/data/poems-uk-audited-v1.jsonl"
+        corpus = retrieval.load_corpus(corpus_path.read_bytes())
         chunks = retrieval.build_chunks(corpus)
         cases = [
             json.loads(line)

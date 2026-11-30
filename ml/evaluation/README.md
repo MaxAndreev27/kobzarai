@@ -103,6 +103,11 @@ uv run ruff check evaluation
 uv run python -m unittest discover -s evaluation -p 'test_*.py'
 ```
 
+Тест пошуку за вісьмома прикладами використовує корпус
+[`backend/data/poems-uk-audited-v1.jsonl`](../../backend/data/poems-uk-audited-v1.jsonl),
+який є в репозиторії. Інші evaluation-скрипти за замовчуванням продовжують
+використовувати локальний `ml/data/processed/poems_uk.jsonl`.
+
 Для відтворення зберігається SHA-256 фактично завантаженого корпусу. Тексти
 не є джерелом біографічних фактів. Результати із пошуком потребують такої ж
 ручної перевірки, як і результати без нього.
