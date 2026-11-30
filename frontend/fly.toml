@@ -1,8 +1,10 @@
+app = "kobzarai-frontend"
+
 [build]
   dockerfile = "frontend/Dockerfile"
 
 [env]
-  BACKEND_HOST = "change-me.fly.dev"
+  BACKEND_HOST = "kobzarai-backend.fly.dev"
   DNS_RESOLVER = "[fdaa::3]"
 
 [http_service]

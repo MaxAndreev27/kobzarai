@@ -141,8 +141,9 @@ Runpod Serverless endpoint. Нічого з наведеного не створ
 
 Образи збираються на GitHub runner (`--local-only`); `--ha=false` не додає
 резервну машину при першому розгортанні і не видаляє вже наявні машини.
-Frontend отримує ім'я backend із `FLY_BACKEND_APP`; для ручного deploy
-вкажіть `--env "BACKEND_HOST=$BACKEND_APP.fly.dev"`. Після deploy відкрийте
+Frontend у CI отримує ім'я backend із `FLY_BACKEND_APP`; для ручного deploy
+використовується адреса `kobzarai-backend.fly.dev` із конфігурації frontend.
+Після deploy відкрийте
 `https://<frontend-app>.fly.dev`, введіть задані ім'я та пароль і перевірте
 запит. Без ключа публічний backend повинен відповідати 401.
 Перевірте `fly status -a <app>` та через кілька хвилин простою — стан машин;
