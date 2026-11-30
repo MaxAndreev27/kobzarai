@@ -25,7 +25,7 @@ afterEach(() => {
 })
 
 describe('chat form', () => {
-  it('uses automatic search and displays the returned passage expanded', async () => {
+  it('uses automatic lexical search and displays the returned passage expanded', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => response })
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(App)
@@ -39,7 +39,7 @@ describe('chat form', () => {
       body: JSON.stringify({
         question: 'Питання про твір',
         mode: 'auto',
-        retrieval_method: 'hybrid',
+        retrieval_method: 'lexical',
         answer_mode: 'generated',
         allow_ungrounded: true,
       }),

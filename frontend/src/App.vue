@@ -95,7 +95,7 @@ async function submitQuestion() {
       body: JSON.stringify({
         question: prompt,
         mode: 'auto',
-        retrieval_method: 'hybrid',
+        retrieval_method: 'lexical',
         answer_mode: 'generated',
         allow_ungrounded: true,
       }),

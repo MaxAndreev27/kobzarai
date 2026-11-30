@@ -280,6 +280,28 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(ambiguous.json()["sources"], [])
         self.assertIsNone(ambiguous.json()["model"])
 
+    def test_frontend_lexical_search_does_not_call_embedding_service(self):
+        with (
+            TestClient(main.app) as client,
+            patch.object(main.requests, "post", return_value=self.model_response()),
+            patch.object(client.app.state.hybrid_search, "search") as hybrid,
+        ):
+            response = client.post(
+                "/chat",
+                json={
+                    "question": "Хто називає Дніпро братом у «Розритій могилі»?",
+                    "mode": "auto",
+                    "retrieval_method": "lexical",
+                    "answer_mode": "generated",
+                    "allow_ungrounded": True,
+                },
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "generated")
+        self.assertEqual(response.json()["retrieval_method"], "lexical")
+        self.assertEqual(response.json()["sources"][0]["id"], 1)
+        hybrid.assert_not_called()
+
     def test_auto_lists_every_matching_word_occurrence_without_generation(self):
         works: list[main.retrieval.Work] = [
             {

@@ -19,7 +19,8 @@ has no authentication and must not be exposed to an untrusted network.
 The API currently supports explicit title-based lexical search and exact
 normalized quote search. Hybrid retrieval is opt-in for title search;
 confidence thresholds are not used by the API.
-The Vue interface selects exact-quote or title-based retrieval automatically.
+The Vue interface selects exact-quote or lexical title-based retrieval
+automatically, without requiring an embedding model.
 Without an identified source, it opts into general model answers marked as
 unsupported by the corpus; it does not search the whole corpus by meaning.
 
