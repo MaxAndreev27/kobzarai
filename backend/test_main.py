@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -17,7 +18,10 @@ class BundledCorpusTests(unittest.TestCase):
         corpus = main.ROOT / "backend/data/poems-uk-audited-v1.jsonl"
         with (
             patch.object(main, "CORPUS_PATH", corpus),
-            patch.dict(os.environ, {"KOBZAR_GENERATION_PROVIDER": "ollama"}),
+            patch.dict(
+                os.environ,
+                {"KOBZAR_GENERATION_PROVIDER": "ollama", "KOBZAR_API_AUTH": "disabled"},
+            ),
             TestClient(main.app) as client,
         ):
             self.assertTrue(client.app.state.corpus)
@@ -57,9 +61,156 @@ class ApiTests(unittest.TestCase):
         self.patcher = patch.object(main, "CORPUS_PATH", corpus)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
-        env_patcher = patch.dict(os.environ, {"KOBZAR_GENERATION_PROVIDER": "ollama"})
+        env_patcher = patch.dict(
+            os.environ,
+            {"KOBZAR_GENERATION_PROVIDER": "ollama", "KOBZAR_API_AUTH": "disabled"},
+        )
         env_patcher.start()
         self.addCleanup(env_patcher.stop)
+
+    def test_api_security_requires_valid_configuration(self):
+        for variables in (
+            {"KOBZAR_API_AUTH": "unexpected"},
+            {"KOBZAR_API_AUTH": "required", "KOBZAR_API_KEY": ""},
+            {"KOBZAR_API_AUTH": "required", "KOBZAR_API_KEY": "not-a-key"},
+        ):
+            with (
+                self.subTest(variables=variables),
+                patch.dict(os.environ, variables),
+                self.assertRaises(ValueError),
+                TestClient(main.app),
+            ):
+                pass
+
+    def test_api_key_protects_all_routes_without_exposing_key(self):
+        key = "a" * 64
+        with (
+            patch.dict(
+                os.environ, {"KOBZAR_API_AUTH": "required", "KOBZAR_API_KEY": key}
+            ),
+            TestClient(main.app) as client,
+            patch.object(main.requests, "post") as post,
+        ):
+            for headers in ({}, {"X-Kobzar-API-Key": "b" * 64}):
+                response = client.post(
+                    "/chat",
+                    headers=headers,
+                    json={
+                        "mode": "auto",
+                        "question": "Як справи?",
+                        "allow_ungrounded": True,
+                    },
+                )
+                self.assertEqual(response.status_code, 401)
+                self.assertNotIn(key, response.text)
+            self.assertEqual(client.get("/docs").status_code, 401)
+            post.assert_not_called()
+            self.assertEqual(
+                client.get(
+                    "/openapi.json", headers={"X-Kobzar-API-Key": key}
+                ).status_code,
+                200,
+            )
+
+    def test_generation_rate_limit_does_not_count_refusals_or_source_requests(self):
+        key = "a" * 64
+        headers = {"X-Kobzar-API-Key": key}
+        body = {"mode": "auto", "question": "Як справи?", "allow_ungrounded": True}
+        with (
+            patch.dict(
+                os.environ, {"KOBZAR_API_AUTH": "required", "KOBZAR_API_KEY": key}
+            ),
+            TestClient(main.app) as client,
+            patch.object(
+                main.requests, "post", return_value=self.model_response()
+            ) as post,
+        ):
+            grounded = {
+                "mode": "title",
+                "question": "Хто називає Дніпро братом у «Розритій могилі»?",
+            }
+            self.assertEqual(
+                client.post("/chat", headers=headers, json=grounded).status_code, 200
+            )
+            for _ in range(4):
+                self.assertEqual(
+                    client.post("/chat", headers=headers, json=body).status_code, 200
+                )
+            limited = client.post("/chat", headers=headers, json=body)
+            self.assertEqual(limited.status_code, 429)
+            self.assertGreater(int(limited.headers["Retry-After"]), 0)
+            self.assertEqual(post.call_count, 5)
+            source = client.post(
+                "/chat",
+                headers=headers,
+                json={
+                    "question": "Хто називає Дніпро братом у «Розритій могилі»?",
+                    "mode": "title",
+                    "answer_mode": "sources",
+                },
+            )
+            self.assertEqual(source.json()["status"], "sources")
+            refused = client.post(
+                "/chat",
+                headers=headers,
+                json={"mode": "quote", "question": "цитати немає"},
+            )
+            self.assertEqual(refused.json()["status"], "refused")
+            self.assertEqual(post.call_count, 5)
+            client.app.state.api_security.attempts.clear()
+            self.assertEqual(
+                client.post("/chat", headers=headers, json=body).status_code, 200
+            )
+
+    def test_failed_generation_consumes_rate_limit(self):
+        key = "a" * 64
+        body = {"mode": "auto", "question": "Як справи?", "allow_ungrounded": True}
+        with (
+            patch.dict(
+                os.environ, {"KOBZAR_API_AUTH": "required", "KOBZAR_API_KEY": key}
+            ),
+            TestClient(main.app) as client,
+            patch.object(main.requests, "post", side_effect=requests.Timeout) as post,
+        ):
+            for _ in range(5):
+                self.assertEqual(
+                    client.post(
+                        "/chat", headers={"X-Kobzar-API-Key": key}, json=body
+                    ).status_code,
+                    504,
+                )
+            self.assertEqual(
+                client.post(
+                    "/chat", headers={"X-Kobzar-API-Key": key}, json=body
+                ).status_code,
+                429,
+            )
+            self.assertEqual(post.call_count, 5)
+
+    def test_generation_limit_expires_after_one_minute(self):
+        security = main.ApiSecurity("a" * 64)
+        with patch.object(main.time, "monotonic", side_effect=[0, 0, 0, 0, 0, 59, 60]):
+            for _ in range(5):
+                security.check_generation_limit()
+            with self.assertRaises(main.HTTPException) as error:
+                security.check_generation_limit()
+            self.assertEqual(error.exception.status_code, 429)
+            security.check_generation_limit()
+
+    def test_generation_limit_is_atomic(self):
+        security = main.ApiSecurity("a" * 64)
+
+        def reserve_slot(_):
+            try:
+                security.check_generation_limit()
+                return True
+            except main.HTTPException as error:
+                self.assertEqual(error.status_code, 429)
+                return False
+
+        with ThreadPoolExecutor(max_workers=20) as executor:
+            results = list(executor.map(reserve_slot, range(20)))
+        self.assertEqual(sum(results), 5)
 
     @staticmethod
     def model_response():

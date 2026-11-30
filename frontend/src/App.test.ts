@@ -121,4 +121,15 @@ describe('chat form', () => {
     expect(wrapper.get('[role="alert"]').text()).toContain('невідомого формату')
     expect(wrapper.find('.result').exists()).toBe(false)
   })
+
+  it('explains when generation is rate-limited', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 429 }))
+    const wrapper = mount(App)
+    await wrapper.get('textarea').setValue('Питання')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('Забагато запитів')
+    expect(wrapper.find('.result').exists()).toBe(false)
+  })
 })

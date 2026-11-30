@@ -4,7 +4,10 @@ import hashlib
 import logging
 import os
 import re
+import secrets
+import threading
 import time
+from collections import deque
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,6 +15,7 @@ from typing import Literal
 
 import requests
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from backend.hybrid import HybridSearch
@@ -84,6 +88,39 @@ class GenerationConfig:
     model: str
     endpoint_id: str = ""
     api_key: str = field(default="", repr=False)
+
+
+class ApiSecurity:
+    def __init__(self, api_key: str) -> None:
+        self.api_key = api_key
+        self.attempts: deque[float] = deque()
+        self.lock = threading.Lock()
+
+    def check_generation_limit(self) -> None:
+        with self.lock:
+            now = time.monotonic()
+            while self.attempts and self.attempts[0] <= now - 60:
+                self.attempts.popleft()
+            if len(self.attempts) >= 5:
+                retry_after = max(1, int(self.attempts[0] + 60 - now) + 1)
+                raise HTTPException(
+                    status_code=429,
+                    detail="Generation rate limit exceeded",
+                    headers={"Retry-After": str(retry_after)},
+                )
+            self.attempts.append(now)
+
+
+def api_security_config() -> ApiSecurity | None:
+    mode = os.environ.get("KOBZAR_API_AUTH", "disabled")
+    if mode == "disabled":
+        return None
+    if mode != "required":
+        raise ValueError("KOBZAR_API_AUTH must be disabled or required")
+    api_key = os.environ.get("KOBZAR_API_KEY", "")
+    if not re.fullmatch(r"[0-9a-f]{64}", api_key):
+        raise ValueError("KOBZAR_API_KEY must be 64 lowercase hexadecimal characters")
+    return ApiSecurity(api_key)
 
 
 def generation_config() -> GenerationConfig:
@@ -219,6 +256,7 @@ def find_word_occurrences(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.api_security = api_security_config()
     app.state.generation = generation_config()
     data = CORPUS_PATH.read_bytes()
     app.state.corpus = retrieval.load_corpus(data)
@@ -229,6 +267,22 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="KobzarAI experimental API", version="0.1.0", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def require_api_key(request: Request, call_next):
+    security: ApiSecurity | None = request.app.state.api_security
+    if security is not None:
+        key = request.headers.get("X-Kobzar-API-Key", "")
+        if not re.fullmatch(r"[0-9a-f]{64}", key) or not secrets.compare_digest(
+            security.api_key, key
+        ):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Unauthorized"},
+                headers={"WWW-Authenticate": "APIKey"},
+            )
+    return await call_next(request)
 
 
 def find_sources(
@@ -487,6 +541,8 @@ def chat(body: ChatRequest, request: Request) -> ChatResponse:
         )
     if not hits:
         if body.answer_mode == "generated" and should_generate_ungrounded(body):
+            if request.app.state.api_security is not None:
+                request.app.state.api_security.check_generation_limit()
             answer, model = generate_answer(
                 body.question, mode, hits, request.app.state.generation
             )
@@ -520,6 +576,8 @@ def chat(body: ChatRequest, request: Request) -> ChatResponse:
         for hit in hits
     ]
     if body.answer_mode == "generated":
+        if request.app.state.api_security is not None:
+            request.app.state.api_security.check_generation_limit()
         answer, model = generate_answer(
             body.question, mode, hits, request.app.state.generation
         )

@@ -1,0 +1,128 @@
+name: CI and Fly deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ml:
+    name: ML tests and Python lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          python-version: "3.12"
+      - run: uv sync --project ml --locked
+      - run: uv run --project ml --locked ruff check ml/evaluation backend
+      - run: uv run --project ml --locked python -m unittest discover -s ml/evaluation -p 'test_*.py'
+
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          python-version: "3.12"
+      - run: uv sync --project backend --locked
+      - run: uv run --project backend --locked python -m unittest discover -s backend -p 'test_*.py'
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: "12.18.0"
+          package_json_file: frontend/package.json
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+
+  deploy-backend:
+    name: Deploy backend
+    needs: [ml, backend, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
+        with:
+          version: "0.5.19"
+      - name: Deploy current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLY_API_TOKEN: ${{ secrets.FLY_BACKEND_DEPLOY_TOKEN }}
+          FLY_APP: ${{ vars.FLY_BACKEND_APP }}
+          FLY_REGION: ${{ vars.FLY_REGION }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ] || [ -z "$FLY_APP" ] || [ -z "$FLY_REGION" ]; then
+            echo "::error::Set FLY_BACKEND_DEPLOY_TOKEN, FLY_BACKEND_APP and FLY_REGION."
+            exit 1
+          fi
+          current_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$current_sha" != "$GITHUB_SHA" ]; then
+            echo "::notice::Skipping superseded main commit."
+            exit 0
+          fi
+          flyctl deploy --config backend/fly.toml --app "$FLY_APP" \
+            --primary-region "$FLY_REGION" --local-only --ha=false
+
+  deploy-frontend:
+    name: Deploy frontend
+    needs: [ml, backend, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
+        with:
+          version: "0.5.19"
+      - name: Deploy current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLY_API_TOKEN: ${{ secrets.FLY_FRONTEND_DEPLOY_TOKEN }}
+          FLY_APP: ${{ vars.FLY_FRONTEND_APP }}
+          FLY_BACKEND_APP: ${{ vars.FLY_BACKEND_APP }}
+          FLY_REGION: ${{ vars.FLY_REGION }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ] || [ -z "$FLY_APP" ] || [ -z "$FLY_BACKEND_APP" ] || [ -z "$FLY_REGION" ]; then
+            echo "::error::Set FLY_FRONTEND_DEPLOY_TOKEN, FLY_FRONTEND_APP, FLY_BACKEND_APP and FLY_REGION."
+            exit 1
+          fi
+          current_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$current_sha" != "$GITHUB_SHA" ]; then
+            echo "::notice::Skipping superseded main commit."
+            exit 0
+          fi
+          flyctl deploy --config frontend/fly.toml --app "$FLY_APP" \
+            --primary-region "$FLY_REGION" --local-only --ha=false \
+            --env "BACKEND_HOST=$FLY_BACKEND_APP.fly.dev"

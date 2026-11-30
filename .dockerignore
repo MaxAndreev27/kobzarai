@@ -13,6 +13,7 @@ backend/data/*
 !frontend/
 frontend/*
 !frontend/Dockerfile
+!frontend/configure-auth.sh
 !frontend/nginx.conf.template
 !frontend/package.json
 !frontend/pnpm-lock.yaml
