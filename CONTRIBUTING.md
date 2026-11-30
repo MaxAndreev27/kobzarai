@@ -8,7 +8,8 @@ Thank you for helping improve KobzarAI. Please follow the
 - Open an issue for substantial changes so the approach can be discussed.
 - Keep changes focused and include tests for changed behavior.
 - Do not commit credentials, local corpora, model weights, generated outputs,
-  or content you do not have permission to contribute.
+  or content you do not have permission to contribute. The approved audited
+  runtime corpus in `backend/data/` is an exception.
 - Do not use holdout cases to tune models, prompts, retrieval, or thresholds.
   If a holdout is used for tuning, it is no longer an independent test.
 

@@ -34,8 +34,9 @@ and known limitations.
 
 For the local Vue interface, see the [frontend guide](frontend/README.md).
 
-Corpus data, downloaded models, and experiment outputs are not committed.
-To build the corpus from the configured source, run these commands from the
+The audited runtime corpus is included in [`backend/data/`](backend/data/).
+Other local corpora, downloaded models, and experiment outputs are not committed.
+To rebuild the corpus from the configured source, run these commands from the
 repository root after checking the source's terms:
 
 ```sh
@@ -45,10 +46,10 @@ PYTHONPATH=ml/src uv run --project ml python -m kobzarai.filter
 ```
 
 These commands use the network when source pages are not cached and overwrite
-the corresponding processed corpus files. Follow the [backend guide](backend/README.md)
-to create the separate quarantined copy used by the API. See the
-[ML guide](ml/evaluation/README.md) for experiments, and check model and data
-licenses before downloading or redistributing their content.
+the corresponding processed corpus files. The [ML guide](ml/evaluation/README.md)
+describes creating a separate quarantined copy for review and the retrieval
+experiments. Check model and data licenses before downloading or redistributing
+their content.
 
 ## Evaluation and contributing
 

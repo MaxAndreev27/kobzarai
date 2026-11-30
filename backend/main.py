@@ -19,7 +19,7 @@ from ml.evaluation import retrieval
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS_PATH = Path(
-    os.environ.get("KOBZAR_CORPUS", ROOT / "ml/outputs/poems-uk-audited-v1.jsonl")
+    os.environ.get("KOBZAR_CORPUS", ROOT / "backend/data/poems-uk-audited-v1.jsonl")
 )
 MODEL = "qwen3:8b"
 OLLAMA_CHAT = "http://127.0.0.1:11434/api/chat"

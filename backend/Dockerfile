@@ -6,8 +6,8 @@ WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./backend/
 RUN uv sync --project backend --frozen --no-dev --no-install-project
 COPY backend/__init__.py backend/main.py backend/hybrid.py ./backend/
+COPY backend/data/poems-uk-audited-v1.jsonl ./backend/data/
 COPY ml/evaluation/retrieval.py ml/evaluation/compare_retrieval.py ml/evaluation/evaluate_hybrid.py ./ml/evaluation/
-COPY ml/outputs/poems-uk-audited-v1.jsonl ./ml/outputs/
 
 USER 65532:65532
 CMD ["/app/backend/.venv/bin/uvicorn", "backend.main:app", "--host", "::", "--port", "8000"]

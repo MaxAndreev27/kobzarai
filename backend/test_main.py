@@ -12,6 +12,18 @@ from fastapi.testclient import TestClient
 from backend import main
 
 
+class BundledCorpusTests(unittest.TestCase):
+    def test_bundled_corpus_loads_and_excludes_quarantined_record(self):
+        corpus = main.ROOT / "backend/data/poems-uk-audited-v1.jsonl"
+        with (
+            patch.object(main, "CORPUS_PATH", corpus),
+            patch.dict(os.environ, {"KOBZAR_GENERATION_PROVIDER": "ollama"}),
+            TestClient(main.app) as client,
+        ):
+            self.assertTrue(client.app.state.corpus)
+            self.assertNotIn(3984, {work["id"] for work in client.app.state.corpus})
+
+
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()

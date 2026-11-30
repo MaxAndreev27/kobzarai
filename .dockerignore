@@ -7,6 +7,9 @@ backend/*
 !backend/hybrid.py
 !backend/pyproject.toml
 !backend/uv.lock
+!backend/data/
+backend/data/*
+!backend/data/poems-uk-audited-v1.jsonl
 !frontend/
 frontend/*
 !frontend/Dockerfile
@@ -29,9 +32,6 @@ ml/evaluation/*
 !ml/evaluation/retrieval.py
 !ml/evaluation/compare_retrieval.py
 !ml/evaluation/evaluate_hybrid.py
-!ml/outputs/
-ml/outputs/*
-!ml/outputs/poems-uk-audited-v1.jsonl
 **/.env
 **/.env.*
 **/*.key
