@@ -1,0 +1,7 @@
+[build]
+  dockerfile = "backend/Dockerfile"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "1gb"

@@ -1,0 +1,11 @@
+[build]
+  dockerfile = "frontend/Dockerfile"
+
+[env]
+  BACKEND_HOST = "CHANGE-ME.internal"
+  DNS_RESOLVER = "[fdaa::3]"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "1gb"
