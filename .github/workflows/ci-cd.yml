@@ -91,7 +91,7 @@ jobs:
             echo "::notice::Skipping superseded main commit."
             exit 0
           fi
-          flyctl deploy --config backend/fly.toml --app "$FLY_APP" \
+          flyctl deploy . --config backend/fly.toml --app "$FLY_APP" \
             --primary-region "$FLY_REGION" --local-only --ha=false
 
   deploy-frontend:
@@ -123,6 +123,6 @@ jobs:
             echo "::notice::Skipping superseded main commit."
             exit 0
           fi
-          flyctl deploy --config frontend/fly.toml --app "$FLY_APP" \
+          flyctl deploy . --config frontend/fly.toml --app "$FLY_APP" \
             --primary-region "$FLY_REGION" --local-only --ha=false \
             --env "BACKEND_HOST=$FLY_BACKEND_APP.fly.dev"

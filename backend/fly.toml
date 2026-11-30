@@ -1,7 +1,7 @@
 app = "kobzarai-backend"
 
 [build]
-  dockerfile = "backend/Dockerfile"
+  dockerfile = "Dockerfile"
 
 [env]
   KOBZAR_API_AUTH = "required"

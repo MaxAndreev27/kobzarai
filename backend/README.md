@@ -79,7 +79,11 @@ Nginx додатково обмежує всі запити до frontend спі
 
 Образ backend збирається з кореня репозиторію і містить
 `backend/data/poems-uk-audited-v1.jsonl`. Збірка впаде, якщо файл відсутній.
-Кореневий `.dockerignore` виключає `.env` та файли ключів.
+Кореневий `.dockerignore` виключає `.env` та файли ключів. Шляхи Dockerfile
+у Fly-конфігураціях задані відносно папок цих конфігурацій. Для ручного
+deploy запускайте `fly deploy . --config backend/fly.toml` або
+`fly deploy . --config frontend/fly.toml` із кореня репозиторію: `.` задає
+кореневий build context для обох образів.
 
 Workflow [CI та deploy](../.github/workflows/ci-cd.yml) запускає ML- і
 backend-тести, Python lint, frontend-тести та збірку на pull request і

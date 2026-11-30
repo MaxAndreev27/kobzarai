@@ -1,7 +1,7 @@
 app = "kobzarai-frontend"
 
 [build]
-  dockerfile = "frontend/Dockerfile"
+  dockerfile = "Dockerfile"
 
 [env]
   BACKEND_HOST = "kobzarai-backend.fly.dev"
