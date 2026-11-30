@@ -103,8 +103,8 @@ async function submitQuestion() {
     if (!response.ok) {
       const details: Record<number, string> = {
         422: 'Перевірте запит і вибрані налаштування.',
-        502: 'Не вдалося отримати коректну відповідь від Ollama.',
-        504: 'Час очікування Ollama вичерпано.',
+        502: 'Не вдалося отримати коректну відповідь від сервісу генерації.',
+        504: 'Час очікування сервісу генерації вичерпано.',
       }
       throw new Error(`Помилка сервера (${response.status}). ${details[response.status] ?? 'Спробуйте ще раз.'}`)
     }
@@ -115,7 +115,7 @@ async function submitQuestion() {
     if (caught instanceof SyntaxError) {
       error.value = 'Сервер повернув некоректний JSON.'
     } else if (caught instanceof TypeError) {
-      error.value = 'Не вдалося з’єднатися з локальним сервером.'
+      error.value = 'Не вдалося з’єднатися з сервером.'
     } else {
       error.value = caught instanceof Error ? caught.message : 'Сталася невідома помилка.'
     }
@@ -212,7 +212,7 @@ async function submitQuestion() {
         <div v-if="loading" class="feedback" role="status">Шукаємо фрагменти та готуємо відповідь. Це може зайняти кілька хвилин.</div>
         <div v-if="error" class="feedback feedback-error" role="alert">
           <strong>Не вдалося виконати запит.</strong> {{ error }}
-          Перевірте, чи запущені FastAPI та Ollama.
+          Перевірте доступність FastAPI та сервісу генерації.
         </div>
 
         <section v-if="result" class="result" aria-live="polite" aria-labelledby="result-title">

@@ -112,6 +112,8 @@ describe('chat form', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('502')
+    expect(wrapper.get('[role="alert"]').text()).toContain('сервісу генерації')
+    expect(wrapper.get('[role="alert"]').text()).not.toContain('Ollama')
     expect(wrapper.find('.result').exists()).toBe(false)
 
     await wrapper.get('form').trigger('submit')

@@ -1,10 +1,12 @@
-"""Local, experimental single-turn API."""
+"""Experimental single-turn API."""
 
 import hashlib
 import logging
 import os
 import re
+import time
 from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -21,6 +23,8 @@ CORPUS_PATH = Path(
 )
 MODEL = "qwen3:8b"
 OLLAMA_CHAT = "http://127.0.0.1:11434/api/chat"
+RUNPOD_MODEL = "qwen/qwen3-8b"
+RUNPOD_WAIT_SECONDS = 360
 OPTIONS = {
     "num_ctx": 4096,
     "num_predict": 160,
@@ -72,6 +76,34 @@ WORD_DEFINITION_QUERY = re.compile(
     r"визначенн\w*|поясни(?:ти)?\s+слово)\b",
     re.IGNORECASE,
 )
+
+
+@dataclass(frozen=True)
+class GenerationConfig:
+    provider: Literal["ollama", "runpod"]
+    model: str
+    endpoint_id: str = ""
+    api_key: str = field(default="", repr=False)
+
+
+def generation_config() -> GenerationConfig:
+    provider = os.environ.get("KOBZAR_GENERATION_PROVIDER", "ollama")
+    if provider == "ollama":
+        return GenerationConfig(provider="ollama", model=MODEL)
+    if provider != "runpod":
+        raise ValueError("KOBZAR_GENERATION_PROVIDER must be ollama or runpod")
+    endpoint_id = os.environ.get("RUNPOD_ENDPOINT_ID", "")
+    api_key = os.environ.get("RUNPOD_API_KEY", "")
+    model = os.environ.get("RUNPOD_MODEL", RUNPOD_MODEL)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", endpoint_id):
+        raise ValueError("RUNPOD_ENDPOINT_ID must contain only letters, digits, - or _")
+    if not api_key or api_key != api_key.strip() or any(c.isspace() for c in api_key):
+        raise ValueError("RUNPOD_API_KEY must be set without whitespace")
+    if not model or model != model.strip():
+        raise ValueError("RUNPOD_MODEL must be a non-empty model name")
+    return GenerationConfig(
+        provider="runpod", model=model, endpoint_id=endpoint_id, api_key=api_key
+    )
 
 
 class ChatRequest(BaseModel):
@@ -187,6 +219,7 @@ def find_word_occurrences(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.generation = generation_config()
     data = CORPUS_PATH.read_bytes()
     app.state.corpus = retrieval.load_corpus(data)
     app.state.chunks = retrieval.build_chunks(app.state.corpus)
@@ -234,20 +267,26 @@ def find_sources(
 
 
 def generate_answer(
-    question: str, mode: Literal["title", "quote"], hits: list[retrieval.SearchHit]
-) -> str:
+    question: str,
+    mode: Literal["title", "quote"],
+    hits: list[retrieval.SearchHit],
+    config: GenerationConfig,
+) -> tuple[str, str]:
     prompt = retrieval.add_chunk_context(question, hits) if hits else question
     if hits and mode == "quote":
         prompt += f"\n\nНазва знайденого твору: «{hits[0]['chunk']['title']}»."
+    messages = [
+        {
+            "role": "system",
+            "content": SYSTEM_PROMPT if hits else UNGROUNDED_SYSTEM_PROMPT,
+        },
+        {"role": "user", "content": prompt},
+    ]
+    if config.provider == "runpod":
+        return generate_runpod(messages, config)
     payload = {
-        "model": MODEL,
-        "messages": [
-            {
-                "role": "system",
-                "content": SYSTEM_PROMPT if hits else UNGROUNDED_SYSTEM_PROMPT,
-            },
-            {"role": "user", "content": prompt},
-        ],
+        "model": config.model,
+        "messages": messages,
         "stream": False,
         "think": False,
         "options": OPTIONS,
@@ -278,7 +317,118 @@ def generate_answer(
         raise HTTPException(
             status_code=502, detail="Ollama returned an incomplete or invalid response"
         )
-    return result["message"]["content"]
+    return result["message"]["content"], config.model
+
+
+def generate_runpod(
+    messages: list[dict[str, str]], config: GenerationConfig
+) -> tuple[str, str]:
+    base_url = f"https://api.runpod.ai/v2/{config.endpoint_id}"
+    headers = {"Authorization": f"Bearer {config.api_key}"}
+    payload = {
+        "input": {
+            "route": "/v1/chat/completions",
+            "body": {
+                "model": config.model,
+                "messages": messages,
+                "stream": False,
+                "max_tokens": OPTIONS["num_predict"],
+                "temperature": OPTIONS["temperature"],
+                "top_p": OPTIONS["top_p"],
+                "top_k": OPTIONS["top_k"],
+                "seed": OPTIONS["seed"],
+                "chat_template_kwargs": {"enable_thinking": False},
+            },
+        },
+        "policy": {"ttl": RUNPOD_WAIT_SECONDS * 1000, "executionTimeout": 300000},
+    }
+    deadline = time.monotonic() + RUNPOD_WAIT_SECONDS
+    try:
+        response = requests.post(
+            f"{base_url}/run",
+            headers=headers,
+            json=payload,
+            timeout=(10, 30),
+            allow_redirects=False,
+        )
+        response.raise_for_status()
+        if not 200 <= response.status_code < 300:
+            raise ValueError("Unexpected Runpod HTTP status")
+        job = response.json()
+        if (
+            not isinstance(job, dict)
+            or not isinstance(job.get("id"), str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]+", job["id"])
+        ):
+            raise ValueError("Invalid Runpod job ID")
+        interval = 1
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise requests.Timeout()
+            response = requests.get(
+                f"{base_url}/status/{job['id']}",
+                headers=headers,
+                timeout=(min(10, remaining / 2), min(30, remaining / 2)),
+                allow_redirects=False,
+            )
+            response.raise_for_status()
+            if not 200 <= response.status_code < 300:
+                raise ValueError("Unexpected Runpod HTTP status")
+            job_status = response.json()
+            if not isinstance(job_status, dict):
+                raise TypeError("Invalid Runpod job status")
+            status = job_status.get("status")
+            if status == "COMPLETED":
+                break
+            if status == "TIMED_OUT":
+                raise requests.Timeout()
+            if status not in ("IN_QUEUE", "IN_PROGRESS"):
+                raise ValueError("Runpod job failed or returned an invalid status")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise requests.Timeout()
+            time.sleep(min(interval, remaining))
+            interval = min(interval * 2, 10)
+        output = job_status.get("output")
+        if (
+            not isinstance(output, list)
+            or len(output) != 1
+            or not isinstance(output[0], dict)
+        ):
+            raise ValueError("Invalid Runpod output")
+        result = output[0]
+        choices = result.get("choices")
+        usage = result.get("usage")
+        model = result.get("model")
+        if (
+            not isinstance(choices, list)
+            or len(choices) != 1
+            or not isinstance(choices[0], dict)
+            or choices[0].get("finish_reason") != "stop"
+            or not isinstance(choices[0].get("message"), dict)
+            or not isinstance(choices[0]["message"].get("content"), str)
+            or not isinstance(usage, dict)
+            or type(usage.get("prompt_tokens")) is not int
+            or not 0
+            < usage["prompt_tokens"]
+            < OPTIONS["num_ctx"] - OPTIONS["num_predict"]
+            or not isinstance(model, str)
+            or not model.strip()
+        ):
+            raise ValueError("Incomplete or invalid Runpod response")
+        content = re.sub(
+            r"^\s*<think>\s*</think>\s*", "", choices[0]["message"]["content"]
+        ).strip()
+        if not content or "<think>" in content or "</think>" in content:
+            raise ValueError("Invalid Runpod response content")
+        return content, model
+    except requests.Timeout as exc:
+        logger.warning("Runpod request timed out; a submitted job may still run")
+        raise HTTPException(status_code=504, detail="Runpod request timed out") from exc
+    except (requests.RequestException, ValueError, TypeError) as exc:
+        logger.warning("Runpod request failed or returned an invalid response")
+        raise HTTPException(status_code=502, detail="Runpod request failed") from exc
 
 
 @app.post("/chat", response_model=ChatResponse)
@@ -337,13 +487,16 @@ def chat(body: ChatRequest, request: Request) -> ChatResponse:
         )
     if not hits:
         if body.answer_mode == "generated" and should_generate_ungrounded(body):
+            answer, model = generate_answer(
+                body.question, mode, hits, request.app.state.generation
+            )
             return ChatResponse(
                 status="ungrounded",
                 retrieval_status=status,
                 retrieval_method=method,
-                answer=generate_answer(body.question, mode, hits),
+                answer=answer,
                 sources=[],
-                model=MODEL,
+                model=model,
                 corpus_sha256=request.app.state.corpus_sha256,
             )
         return ChatResponse(
@@ -366,16 +519,21 @@ def chat(body: ChatRequest, request: Request) -> ChatResponse:
         )
         for hit in hits
     ]
+    if body.answer_mode == "generated":
+        answer, model = generate_answer(
+            body.question, mode, hits, request.app.state.generation
+        )
+    else:
+        answer = (
+            "Знайдені фрагменти можуть не містити відповіді; перевірте їх самостійно."
+        )
+        model = None
     return ChatResponse(
         status=body.answer_mode,
         retrieval_status=status,
         retrieval_method=method,
-        answer=(
-            generate_answer(body.question, mode, hits)
-            if body.answer_mode == "generated"
-            else "Знайдені фрагменти можуть не містити відповіді; перевірте їх самостійно."
-        ),
+        answer=answer,
         sources=sources,
-        model=MODEL if body.answer_mode == "generated" else None,
+        model=model,
         corpus_sha256=request.app.state.corpus_sha256,
     )

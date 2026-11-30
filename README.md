@@ -1,8 +1,8 @@
 # KobzarAI
 
 KobzarAI is an experimental, local Ukrainian-language AI companion inspired
-by the works of Taras Shevchenko. It combines source retrieval with an Ollama
-language model and a minimal FastAPI backend. The assistant is an AI character,
+by the works of Taras Shevchenko. It combines source retrieval with a language
+model (local Ollama by default, or Runpod) and a minimal FastAPI backend. The assistant is an AI character,
 not the historical person.
 
 The project is a research prototype, **not production-ready**. Retrieved
@@ -27,7 +27,8 @@ unsupported by the corpus; it does not search the whole corpus by meaning.
 ## Getting started
 
 You need Python 3.12, [uv](https://docs.astral.sh/uv/), and a local
-[Ollama](https://ollama.com/) installation with `qwen3:8b`. See the
+running [Ollama](https://ollama.com/) with `qwen3:8b` by default, or an explicitly
+configured Runpod endpoint. See the
 [backend guide](backend/README.md) for corpus setup, startup, an API example,
 and known limitations.
 

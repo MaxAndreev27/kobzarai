@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -44,6 +45,9 @@ class ApiTests(unittest.TestCase):
         self.patcher = patch.object(main, "CORPUS_PATH", corpus)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
+        env_patcher = patch.dict(os.environ, {"KOBZAR_GENERATION_PROVIDER": "ollama"})
+        env_patcher.start()
+        self.addCleanup(env_patcher.stop)
 
     @staticmethod
     def model_response():
@@ -55,6 +59,207 @@ class ApiTests(unittest.TestCase):
             "prompt_eval_count": 50,
         }
         return response
+
+    @staticmethod
+    def runpod_response(data):
+        response = Mock(status_code=200)
+        response.json.return_value = data
+        return response
+
+    @staticmethod
+    def runpod_output():
+        return {
+            "status": "COMPLETED",
+            "output": [
+                {
+                    "model": "qwen/qwen3-8b",
+                    "choices": [
+                        {
+                            "finish_reason": "stop",
+                            "message": {"content": "<think>\n\n</think>\n\nДніпро."},
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 50},
+                }
+            ],
+        }
+
+    def test_runpod_config_is_validated_at_startup(self):
+        for variables in (
+            {"KOBZAR_GENERATION_PROVIDER": "invalid"},
+            {"KOBZAR_GENERATION_PROVIDER": "runpod", "RUNPOD_ENDPOINT_ID": ""},
+            {
+                "KOBZAR_GENERATION_PROVIDER": "runpod",
+                "RUNPOD_ENDPOINT_ID": "endpoint",
+                "RUNPOD_API_KEY": "",
+            },
+            {
+                "KOBZAR_GENERATION_PROVIDER": "runpod",
+                "RUNPOD_ENDPOINT_ID": "../bad",
+                "RUNPOD_API_KEY": "secret",
+            },
+        ):
+            with (
+                self.subTest(variables=variables),
+                patch.dict(os.environ, variables),
+                self.assertRaises(ValueError),
+                TestClient(main.app),
+            ):
+                pass
+
+    def test_runpod_generation_and_no_generation_paths(self):
+        variables = {
+            "KOBZAR_GENERATION_PROVIDER": "runpod",
+            "RUNPOD_ENDPOINT_ID": "endpoint",
+            "RUNPOD_API_KEY": "secret",
+            "RUNPOD_MODEL": "qwen/qwen3-8b",
+        }
+        submit = self.runpod_response({"id": "job-1", "status": "IN_QUEUE"})
+        pending = self.runpod_response({"status": "IN_PROGRESS"})
+        complete = self.runpod_response(self.runpod_output())
+        with (
+            patch.dict(os.environ, variables),
+            TestClient(main.app) as client,
+            patch.object(main.requests, "post", return_value=submit) as post,
+            patch.object(
+                main.requests, "get", side_effect=[pending, complete, complete]
+            ) as get,
+            patch.object(main.time, "sleep") as sleep,
+        ):
+            grounded = client.post(
+                "/chat",
+                json={
+                    "question": "Хто називає Дніпро братом у «Розритій могилі»?",
+                    "mode": "title",
+                },
+            )
+            ungrounded = client.post(
+                "/chat",
+                json={
+                    "question": "Як справи?",
+                    "mode": "auto",
+                    "allow_ungrounded": True,
+                },
+            )
+            source_only = client.post(
+                "/chat",
+                json={
+                    "question": "Хто називає Дніпро братом у «Розритій могилі»?",
+                    "mode": "title",
+                    "answer_mode": "sources",
+                },
+            )
+            refused = client.post(
+                "/chat",
+                json={
+                    "question": "«Цей рядок існує у двох записах»",
+                    "mode": "quote",
+                },
+            )
+        self.assertEqual(grounded.status_code, 200)
+        self.assertEqual(grounded.json()["answer"], "Дніпро.")
+        self.assertEqual(grounded.json()["model"], "qwen/qwen3-8b")
+        self.assertEqual(grounded.json()["sources"][0]["id"], 1)
+        self.assertEqual(ungrounded.json()["status"], "ungrounded")
+        self.assertEqual(source_only.json()["status"], "sources")
+        self.assertIsNone(source_only.json()["model"])
+        self.assertEqual(refused.json()["status"], "refused")
+        self.assertEqual(post.call_count, 2)
+        self.assertEqual(get.call_count, 3)
+        sleep.assert_called_once_with(1)
+        grounded_body = post.call_args_list[0].kwargs["json"]["input"]["body"]
+        self.assertEqual(grounded_body["messages"][0]["content"], main.SYSTEM_PROMPT)
+        self.assertIn("Дніпро, брат мій", grounded_body["messages"][1]["content"])
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["input"]["route"], "/v1/chat/completions")
+        self.assertEqual(
+            payload["input"]["body"]["chat_template_kwargs"], {"enable_thinking": False}
+        )
+        self.assertEqual(payload["policy"]["ttl"], 360000)
+        self.assertEqual(
+            payload["input"]["body"]["messages"][0]["content"],
+            main.UNGROUNDED_SYSTEM_PROMPT,
+        )
+
+    def test_runpod_errors_do_not_retry_or_expose_secrets(self):
+        variables = {
+            "KOBZAR_GENERATION_PROVIDER": "runpod",
+            "RUNPOD_ENDPOINT_ID": "endpoint",
+            "RUNPOD_API_KEY": "secret",
+        }
+        submit = self.runpod_response({"id": "job-1"})
+        truncated = self.runpod_output()
+        truncated["output"][0]["choices"][0]["finish_reason"] = "length"
+        reasoning = self.runpod_output()
+        reasoning["output"][0]["choices"][0]["message"]["content"] = (
+            "<think>private</think>Answer"
+        )
+        bad_usage = self.runpod_output()
+        bad_usage["output"][0]["usage"]["prompt_tokens"] = 3936
+        bad_http = self.runpod_response({})
+        bad_http.raise_for_status.side_effect = requests.HTTPError("secret")
+        scenarios = [
+            (requests.Timeout("secret"), None, 504),
+            (requests.ConnectionError("secret"), None, 502),
+            (bad_http, None, 502),
+            (submit, {"status": "FAILED", "error": "secret"}, 502),
+            (submit, {"status": "TIMED_OUT"}, 504),
+            (submit, {"status": "COMPLETED", "output": [{"error": "secret"}]}, 502),
+            (submit, truncated, 502),
+            (submit, reasoning, 502),
+            (submit, bad_usage, 502),
+        ]
+        with patch.dict(os.environ, variables), TestClient(main.app) as client:
+            for submission, status, expected in scenarios:
+                with self.subTest(status=status, expected=expected):
+                    with (
+                        patch.object(
+                            main.requests,
+                            "post",
+                            side_effect=submission
+                            if isinstance(submission, Exception)
+                            else None,
+                            return_value=submission,
+                        ) as post,
+                        patch.object(
+                            main.requests,
+                            "get",
+                            return_value=self.runpod_response(status),
+                        ),
+                        self.assertLogs(main.logger, level="WARNING") as logs,
+                    ):
+                        response = client.post(
+                            "/chat",
+                            json={
+                                "mode": "auto",
+                                "question": "Як справи?",
+                                "allow_ungrounded": True,
+                            },
+                        )
+                    self.assertEqual(response.status_code, expected)
+                    self.assertNotIn("secret", response.text + str(logs.output))
+                    post.assert_called_once()
+
+    def test_runpod_queue_deadline_does_not_resubmit(self):
+        config = main.GenerationConfig("runpod", "model", "endpoint", "secret")
+        with (
+            patch.object(
+                main.requests,
+                "post",
+                return_value=self.runpod_response({"id": "job-1"}),
+            ) as post,
+            patch.object(
+                main.requests,
+                "get",
+                return_value=self.runpod_response({"status": "IN_QUEUE"}),
+            ),
+            patch.object(main.time, "monotonic", side_effect=[0, 1, 359, 360]),
+            patch.object(main.time, "sleep"),
+            self.assertRaises(main.HTTPException) as error,
+        ):
+            main.generate_runpod([{"role": "user", "content": "hello"}], config)
+        self.assertEqual(error.exception.status_code, 504)
+        post.assert_called_once()
 
     def test_title_search_returns_answer_and_verified_source(self):
         with (
