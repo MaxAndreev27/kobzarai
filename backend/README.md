@@ -87,7 +87,7 @@ deploy запускайте `fly deploy . --config backend/fly.toml` або
 
 Workflow [CI та deploy](../.github/workflows/ci-cd.yml) запускає ML- і
 backend-тести, Python lint, frontend-тести та збірку на pull request і
-push у `main`. На push у `main` два окремі deploy jobs запускаються лише
+push у будь-яку гілку. На push у `main` два окремі deploy jobs запускаються лише
 після успіху всіх перевірок. Кожен раз розгортаються обидва застосунки;
 помилка одного deploy не скасовує інший. Тести не викликають Runpod.
 Застарілі запуски перевіряють поточний `main` і пропускають deploy, а
