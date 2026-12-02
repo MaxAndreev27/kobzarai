@@ -18,12 +18,16 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from backend.embedding_index import DEFAULT_INDEX_PATH, load_embedding_index
 from backend.hybrid import HybridSearch
 from ml.evaluation import retrieval
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS_PATH = Path(
     os.environ.get("KOBZAR_CORPUS", ROOT / "backend/data/poems-uk-audited-v1.jsonl")
+)
+EMBEDDING_INDEX_PATH = Path(
+    os.environ.get("KOBZAR_EMBEDDING_INDEX", DEFAULT_INDEX_PATH)
 )
 MODEL = "qwen3:8b"
 OLLAMA_CHAT = "http://127.0.0.1:11434/api/chat"
@@ -262,7 +266,12 @@ async def lifespan(app: FastAPI):
     app.state.corpus = retrieval.load_corpus(data)
     app.state.chunks = retrieval.build_chunks(app.state.corpus)
     app.state.corpus_sha256 = hashlib.sha256(data).hexdigest()
-    app.state.hybrid_search = HybridSearch()
+    index = load_embedding_index(
+        EMBEDDING_INDEX_PATH,
+        expected_corpus_sha256=app.state.corpus_sha256,
+        expected_chunks=app.state.chunks,
+    )
+    app.state.hybrid_search = HybridSearch(index)
     yield
 
 

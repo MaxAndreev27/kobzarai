@@ -21,23 +21,35 @@ for the password-protected test deployment and its limitations.
 The API currently supports explicit title-based lexical search and exact
 normalized quote search. Hybrid retrieval is opt-in for title search;
 confidence thresholds are not used by the API.
-The Vue interface selects exact-quote or lexical title-based retrieval
-automatically, without requiring an embedding model.
+The Vue interface selects exact-quote or hybrid title-based retrieval
+automatically. Hybrid retrieval requires the Ollama `bge-m3` embedding model.
+The bundled BGE-M3 vectors are precomputed in
+[`backend/data/bge-m3-index.json.gz`](backend/data/bge-m3-index.json.gz), so
+hybrid requests embed only the user's query.
 Without an identified source, it opts into general model answers marked as
 unsupported by the corpus; it does not search the whole corpus by meaning.
 
 ## Getting started
 
 You need Python 3.12, [uv](https://docs.astral.sh/uv/), and a local
-running [Ollama](https://ollama.com/) with `qwen3:8b` by default, or an explicitly
-configured Runpod endpoint. See the
+running [Ollama](https://ollama.com/) with `qwen3:8b` by default and `bge-m3`
+for hybrid retrieval, or an explicitly configured Runpod generation endpoint.
+See the
 [backend guide](backend/README.md) for corpus setup, startup, an API example,
 and known limitations.
 
+If the corpus or embedding model changes, regenerate the static vectors while
+Ollama is running with `bge-m3`:
+
+```sh
+uv run --project backend python -m backend.build_embedding_index --overwrite
+```
+
 For the local Vue interface, see the [frontend guide](frontend/README.md).
 
-The audited runtime corpus is included in [`backend/data/`](backend/data/).
-Other local corpora, downloaded models, and experiment outputs are not committed.
+The audited runtime corpus and precomputed BGE-M3 index are included in
+[`backend/data/`](backend/data/). Other local corpora, downloaded models, and
+experiment outputs are not committed.
 To rebuild the corpus from the configured source, run these commands from the
 repository root after checking the source's terms:
 

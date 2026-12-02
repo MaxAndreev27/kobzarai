@@ -1,9 +1,8 @@
-"""Optional per-work lexical and dense retrieval via local Ollama."""
-
-import threading
+"""Optional lexical and dense retrieval using a precomputed chunk index."""
 
 import requests
 
+from backend.embedding_index import EmbeddingIndex, get_model_digest
 from ml.evaluation import compare_retrieval as comparison
 from ml.evaluation import evaluate_hybrid, retrieval
 
@@ -12,31 +11,11 @@ MODEL = comparison.MODEL
 
 
 class HybridSearch:
-    def __init__(self) -> None:
-        self.lock = threading.Lock()
-        self.digest: str | None = None
-        self.vectors: dict[int, list[list[float]]] = {}
+    def __init__(self, index: EmbeddingIndex) -> None:
+        self.index = index
 
     def _model_digest(self) -> str:
-        response = requests.get(f"{API}/tags", timeout=10)
-        response.raise_for_status()
-        payload = response.json()
-        if not isinstance(payload, dict) or not isinstance(payload.get("models"), list):
-            raise TypeError("Invalid Ollama model list")
-        models = payload["models"]
-        if any(
-            not isinstance(item, dict) or not isinstance(item.get("name"), str)
-            for item in models
-        ):
-            raise ValueError("Invalid Ollama model entry")
-        model = next((item for item in models if item["name"] == MODEL), None)
-        if (
-            model is None
-            or not isinstance(model.get("digest"), str)
-            or not model["digest"]
-        ):
-            raise ValueError(f"Local embedding model unavailable: {MODEL}")
-        return model["digest"]
+        return get_model_digest(MODEL)
 
     def _embed(self, texts: list[str]) -> list[list[float]]:
         vectors = []
@@ -80,20 +59,21 @@ class HybridSearch:
         candidates = [chunk for chunk in chunks if chunk["id"] == work["id"]]
         if not candidates:
             return []
-        with self.lock:
-            digest = self._model_digest()
-            if digest != self.digest:
-                self.vectors.clear()
-                self.digest = digest
-            vectors = self.vectors.get(work["id"])
-            if vectors is None:
-                vectors = self._embed([chunk["text"] for chunk in candidates])
-            query_vector = self._embed([query])[0]
-            if self._model_digest() != digest:
-                self.vectors.clear()
-                self.digest = None
-                raise ValueError("Embedding model changed during retrieval")
-            self.vectors[work["id"]] = vectors
+        digest = self._model_digest()
+        if digest != self.index.model_digest:
+            raise ValueError("Embedding model does not match the precomputed index")
+        vectors = []
+        for chunk in candidates:
+            key = (chunk["id"], chunk["start_char"], chunk["end_char"])
+            vector = self.index.vectors.get(key)
+            if vector is None:
+                raise ValueError(
+                    "Chunk is missing from the precomputed embedding index"
+                )
+            vectors.append(vector)
+        query_vector = self._embed([query])[0]
+        if self._model_digest() != digest:
+            raise ValueError("Embedding model changed during retrieval")
         lexical = retrieval.search_chunks(
             query,
             candidates,

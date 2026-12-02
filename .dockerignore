@@ -5,11 +5,14 @@ backend/*
 !backend/__init__.py
 !backend/main.py
 !backend/hybrid.py
+!backend/embedding_index.py
+!backend/start.py
 !backend/pyproject.toml
 !backend/uv.lock
 !backend/data/
 backend/data/*
 !backend/data/poems-uk-audited-v1.jsonl
+!backend/data/bge-m3-index.json.gz
 !frontend/
 frontend/*
 !frontend/Dockerfile

@@ -6,7 +6,7 @@ const response = {
   experimental: true,
   status: 'generated',
   retrieval_status: 'matched',
-  retrieval_method: 'lexical',
+  retrieval_method: 'hybrid',
   answer: 'Перевірте фрагменти.',
   sources: [{
     id: 1,
@@ -25,7 +25,7 @@ afterEach(() => {
 })
 
 describe('chat form', () => {
-  it('uses automatic lexical search and displays the returned passage expanded', async () => {
+  it('uses automatic hybrid search and displays the returned passage expanded', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => response })
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(App)
@@ -39,7 +39,7 @@ describe('chat form', () => {
       body: JSON.stringify({
         question: 'Питання про твір',
         mode: 'auto',
-        retrieval_method: 'lexical',
+        retrieval_method: 'hybrid',
         answer_mode: 'generated',
         allow_ungrounded: true,
       }),
@@ -112,7 +112,7 @@ describe('chat form', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('502')
-    expect(wrapper.get('[role="alert"]').text()).toContain('сервісу генерації')
+    expect(wrapper.get('[role="alert"]').text()).toContain('виконати пошук')
     expect(wrapper.get('[role="alert"]').text()).not.toContain('Ollama')
     expect(wrapper.find('.result').exists()).toBe(false)
 

@@ -11,6 +11,7 @@ import requests
 from fastapi.testclient import TestClient
 
 from backend import main
+from backend.embedding_index import MODEL, EmbeddingIndex, chunk_key
 
 
 class BundledCorpusTests(unittest.TestCase):
@@ -58,6 +59,17 @@ class ApiTests(unittest.TestCase):
         )
         corpus.write_text(data, encoding="utf-8")
         self.sha256 = hashlib.sha256(data.encode()).hexdigest()
+        chunks = main.retrieval.build_chunks(records)
+        index = EmbeddingIndex(
+            model=MODEL,
+            model_digest="test-model-digest",
+            corpus_sha256=self.sha256,
+            dimensions=2,
+            vectors={chunk_key(chunk): [1.0, 0.0] for chunk in chunks},
+        )
+        index_patcher = patch.object(main, "load_embedding_index", return_value=index)
+        index_patcher.start()
+        self.addCleanup(index_patcher.stop)
         self.patcher = patch.object(main, "CORPUS_PATH", corpus)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)

@@ -1,8 +1,9 @@
 import unittest
 from unittest.mock import Mock, patch
 
+from backend.embedding_index import EmbeddingIndex, chunk_key
 from backend.hybrid import HybridSearch
-from ml.evaluation import retrieval
+from ml.evaluation import compare_retrieval, retrieval
 
 
 class HybridSearchTests(unittest.TestCase):
@@ -14,39 +15,61 @@ class HybridSearchTests(unittest.TestCase):
             "text": "Перша частина." * 70 + "\nВідповідь друга частина.",
         }
         self.chunks = retrieval.build_chunks([self.work])
+        self.index = EmbeddingIndex(
+            model=compare_retrieval.MODEL,
+            model_digest="v1",
+            corpus_sha256="corpus",
+            dimensions=2,
+            vectors={
+                chunk_key(chunk): (
+                    [1.0, 0.0]
+                    if "Відповідь друга частина." in chunk["text"]
+                    else [0.0, 1.0]
+                )
+                for chunk in self.chunks
+            },
+        )
 
-    def test_dense_retrieval_works_without_lexical_match_and_caches(self):
-        search = HybridSearch()
-        vectors = [[1.0, 0.0] for _ in self.chunks]
+    def test_dense_retrieval_uses_precomputed_vectors_without_lexical_match(self):
+        search = HybridSearch(self.index)
         with (
             patch.object(search, "_model_digest", return_value="v1"),
-            patch.object(
-                search, "_embed", side_effect=[vectors, [[1.0, 0.0]], [[1.0, 0.0]]]
-            ) as embed,
+            patch.object(search, "_embed", return_value=[[1.0, 0.0]]) as embed,
         ):
             for _ in range(2):
                 hits = search.search("запит без збігу", self.work, self.chunks)
-                self.assertEqual(hits[0]["chunk"]["id"], 1)
-        self.assertEqual(embed.call_count, 3)
+                self.assertIn("Відповідь друга частина.", hits[0]["chunk"]["text"])
+        self.assertEqual(embed.call_count, 2)
+        embed.assert_called_with(["запит без збігу"])
 
-    def test_model_change_invalidates_cached_vectors(self):
-        search = HybridSearch()
-        search.digest = "old"
-        search.vectors[1] = [[0.0, 1.0] for _ in self.chunks]
+    def test_model_digest_mismatch_rejects_precomputed_index(self):
+        search = HybridSearch(self.index)
         with (
             patch.object(search, "_model_digest", return_value="new"),
-            patch.object(
-                search,
-                "_embed",
-                side_effect=[
-                    [[1.0, 0.0] for _ in self.chunks],
-                    [[1.0, 0.0]],
-                ],
-            ) as embed,
+            patch.object(search, "_embed") as embed,
+            self.assertRaisesRegex(ValueError, "does not match"),
         ):
             search.search("запит", self.work, self.chunks)
-        self.assertEqual(search.digest, "new")
-        self.assertEqual(embed.call_count, 2)
+        embed.assert_not_called()
+
+    def test_missing_chunk_embedding_is_an_error(self):
+        missing = dict(self.index.vectors)
+        missing.pop(chunk_key(self.chunks[0]))
+        index = EmbeddingIndex(
+            model=self.index.model,
+            model_digest=self.index.model_digest,
+            corpus_sha256=self.index.corpus_sha256,
+            dimensions=self.index.dimensions,
+            vectors=missing,
+        )
+        search = HybridSearch(index)
+        with (
+            patch.object(search, "_model_digest", return_value="v1"),
+            patch.object(search, "_embed") as embed,
+            self.assertRaisesRegex(ValueError, "missing"),
+        ):
+            search.search("запит", self.work, self.chunks)
+        embed.assert_not_called()
 
     def test_embed_rejects_bad_vectors(self):
         response = Mock()
@@ -55,7 +78,7 @@ class HybridSearchTests(unittest.TestCase):
             patch("backend.hybrid.requests.post", return_value=response),
             self.assertRaises(ValueError),
         ):
-            HybridSearch()._embed(["запит"])
+            HybridSearch(self.index)._embed(["запит"])
 
     def test_malformed_ollama_responses_raise_error(self):
         response = Mock()
@@ -66,7 +89,7 @@ class HybridSearchTests(unittest.TestCase):
                 self.assertRaises((ValueError, TypeError)),
             ):
                 response.json.return_value = payload
-                HybridSearch()._model_digest()
+                HybridSearch(self.index)._model_digest()
         for payload in (None, {}, {"embeddings": None}):
             with (
                 self.subTest(payload=payload),
@@ -74,25 +97,17 @@ class HybridSearchTests(unittest.TestCase):
                 self.assertRaises(TypeError),
             ):
                 response.json.return_value = payload
-                HybridSearch()._embed(["запит"])
+                HybridSearch(self.index)._embed(["запит"])
 
     def test_changing_model_during_request_is_an_error(self):
-        search = HybridSearch()
+        search = HybridSearch(self.index)
         with (
-            patch.object(search, "_model_digest", side_effect=["old", "new"]),
-            patch.object(
-                search,
-                "_embed",
-                side_effect=[
-                    [[1.0, 0.0] for _ in self.chunks],
-                    [[1.0, 0.0]],
-                ],
-            ),
+            patch.object(search, "_model_digest", side_effect=["v1", "new"]),
+            patch.object(search, "_embed", return_value=[[1.0, 0.0]]) as embed,
             self.assertRaisesRegex(ValueError, "changed"),
         ):
             search.search("запит", self.work, self.chunks)
-        self.assertEqual(search.vectors, {})
-        self.assertIsNone(search.digest)
+        embed.assert_called_once_with(["запит"])
 
 
 if __name__ == "__main__":

@@ -5,6 +5,11 @@ app = "kobzarai-backend"
 
 [env]
   KOBZAR_API_AUTH = "required"
+  KOBZAR_GENERATION_PROVIDER = "runpod"
+  OLLAMA_HOST = "127.0.0.1:11434"
+  OLLAMA_LLM_LIBRARY = "cpu"
+  OLLAMA_MODELS = "/opt/ollama/models"
+  OLLAMA_VULKAN = "false"
 
 [http_service]
   internal_port = 8000
@@ -15,5 +20,5 @@ app = "kobzarai-backend"
 
 [[vm]]
   cpu_kind = "shared"
-  cpus = 1
-  memory = "1gb"
+  cpus = 2
+  memory = "4gb"
