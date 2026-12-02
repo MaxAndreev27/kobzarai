@@ -66,8 +66,11 @@ describe('chat form', () => {
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(App)
 
+    expect(wrapper.get('.startup-notice').text()).toContain('Після простою перший запит')
+    expect(wrapper.get('.startup-notice').text()).toContain('приблизно 2,5 хвилини')
     await wrapper.get('textarea').setValue('Перше питання')
     await wrapper.get('form').trigger('submit')
+    expect(wrapper.get('.startup-notice').text()).toContain('Після прогріву')
     await vi.advanceTimersByTimeAsync(1300)
     expect(wrapper.get('.request-timer').text()).toContain('1.3 с')
 

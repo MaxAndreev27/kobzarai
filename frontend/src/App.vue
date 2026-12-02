@@ -270,6 +270,12 @@ async function submitQuestion() {
             </button>
           </div>
 
+          <p class="startup-notice">
+            Після простою перший запит може тривати приблизно 2,5 хвилини або
+            довше, поки сервіси запускаються. Після прогріву відповіді зазвичай
+            надходять швидше.
+          </p>
+
           <div class="form-footer">
             <span class="footer-hint"
               ><span aria-hidden="true">✧</span> ПОШУК У ТЕКСТАХ І ВІДПОВІДЬ

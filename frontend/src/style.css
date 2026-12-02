@@ -89,6 +89,7 @@ textarea::placeholder { color: #aa9984; }
 .examples button { border: 1px solid #d5c6b0; background: transparent; padding: 8px 10px; color: #6b5c4a; text-align: left; font-size: 10px; }
 .examples button:hover { border-color: #a45b49; color: #8e3f33; }
 .examples button span { color: #a45b49; }
+.startup-notice { color: #665340; font-size: 12px; line-height: 1.7; }
 .source summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 15px 0; font-size: 12px; font-weight: 700; }
 summary::-webkit-details-marker { display: none; }
 .settings-plus { font-size: 18px; font-weight: 400; color: #a04b3d; }
