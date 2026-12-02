@@ -21,4 +21,4 @@ app = "kobzarai-backend"
 [[vm]]
   cpu_kind = "shared"
   cpus = 2
-  memory = "4gb"
+  memory = "3gb"
