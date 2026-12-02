@@ -124,11 +124,24 @@ details[open] > summary .settings-plus { transform: rotate(45deg); }
 .source-content { padding: 0 0 19px 25px; }
 .source-content p { white-space: pre-wrap; overflow-wrap: anywhere; color: #4f4031; font-size: 1rem; line-height: 1.75; }
 .source-content a, .source-link-error { display: inline-block; margin-top: 16px; color: #87392c; font-size: 0.9375rem; font-weight: 700; }
+.about-rag { margin-top: 36px; padding: 32px 48px; border: 1px solid #efdfbf; border-radius: 12px; background: #fffefa; color: #435867; scroll-margin-top: 20px; }
+.about-rag h2 { color: #243648; }
+.about-rag p, .about-rag li { font-size: 1rem; line-height: 1.7; }
+.about-rag p { margin-top: 16px; }
+.about-rag ol { margin: 14px 0 0; padding-left: 1.5em; }
+.about-rag li + li { margin-top: 6px; }
+.about-rag li::marker { color: #a63d33; font-weight: 700; }
 .site-footer { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 34px 0 42px; }
 .site-footer strong { font-family: 'Cormorant Garamond', Georgia, serif; letter-spacing: .08em; font-size: 18px; }
 .site-footer p { color: #6d5946; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.125rem; margin-top: 2px; }
 .footer-credit { color: #6b5947; line-height: 1.8; }
 .footer-credit a { text-decoration-color: #b29d81; text-underline-offset: 3px; }
+.footer-socials { display: flex; align-items: center; gap: 10px; }
+.footer-socials a { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid #d5c6b0; border-radius: 50%; background: #fffefa; color: #34545c; transition: color .2s, border-color .2s, background .2s; }
+.footer-socials a:hover { border-color: #39819a; background: #e5f4f4; color: #194a61; }
+.footer-socials a:focus-visible { outline: 2px solid #235c80; outline-offset: 3px; }
+.footer-socials svg { width: 21px; height: 21px; fill: currentColor; }
+.footer-socials a:first-child svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
 .footer-ornament { color: #a55545; font-size: 16px; }
 
 @media (max-width: 760px) {
@@ -142,6 +155,7 @@ details[open] > summary .settings-plus { transform: rotate(45deg); }
   .hero-signature { margin-top: 22px; }
   .hero-aside { display: none; }
   .workspace { padding: 28px 22px 32px; }
+  .about-rag { padding: 28px 22px; }
   .examples { align-items: flex-start; flex-direction: column; }
   .site-footer { flex-wrap: wrap; }
 }

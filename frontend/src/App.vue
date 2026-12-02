@@ -250,7 +250,7 @@ async function submitQuestion() {
           </div>
         </div>
 
-        <div class="notice" id="about">
+        <div class="notice">
           <span class="notice-icon" aria-hidden="true">✳</span>
           <p>
             Це ШІ-співрозмовник, натхненний Шевченком, а не історична особа.
@@ -411,6 +411,27 @@ async function submitQuestion() {
           </details>
         </section>
       </section>
+
+      <section id="about" class="about-rag" aria-labelledby="about-title">
+        <div class="eyebrow">
+          <span class="red-diamond">◆</span> ПРО ПРОЄКТ
+        </div>
+        <h2 id="about-title">Як це працює?</h2>
+        <p>
+          Кобзар AI використовує RAG — підхід, що поєднує пошук у текстах із
+          відповідями штучного інтелекту.
+        </p>
+        <ol>
+          <li>Ви ставите запитання, вказуючи назву твору або цитату в лапках.</li>
+          <li>Система шукає відповідний твір і добирає фрагменти з його тексту.</li>
+          <li>ШІ формує відповідь із допомогою знайдених фрагментів, які можна переглянути.</li>
+        </ol>
+        <p>
+          Якщо джерело не знайдено, ШІ може відповісти без нього або попросити
+          уточнення. Знайдені фрагменти не завжди містять відповідь, а ШІ може
+          помилятися — перевіряйте інформацію за джерелами.
+        </p>
+      </section>
     </main>
 
     <footer class="site-footer">
@@ -427,6 +448,46 @@ async function submitQuestion() {
           >WIKIMEDIA COMMONS ↗</a
         >
       </div>
+      <nav class="footer-socials" aria-label="Посилання автора проєкту">
+        <a
+          href="https://maxandreev.dev/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Портфоліо Максима Андрєєва (відкриється в новій вкладці)"
+          title="Портфоліо"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3.5 12h17M12 3c2.4 2.4 3.5 5.4 3.5 9S14.4 18.6 12 21c-2.4-2.4-3.5-5.4-3.5-9S9.6 5.4 12 3Z" />
+          </svg>
+        </a>
+        <a
+          href="https://www.linkedin.com/in/max-andreev-dev/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="LinkedIn Максима Андрєєва (відкриється в новій вкладці)"
+          title="LinkedIn"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2ZM8.34 18H5.67V9.4h2.67V18ZM7 8.23a1.55 1.55 0 1 1 .02-3.1A1.55 1.55 0 0 1 7 8.23ZM18.34 18h-2.67v-4.18c0-1-.02-2.28-1.39-2.28-1.39 0-1.6 1.08-1.6 2.2V18h-2.67V9.4h2.56v1.18h.04a2.81 2.81 0 0 1 2.53-1.39c2.7 0 3.2 1.78 3.2 4.1V18Z"
+            />
+          </svg>
+        </a>
+        <a
+          href="https://github.com/MaxAndreev27/kobzarai"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Репозиторій KobzarAI на GitHub (відкриється в новій вкладці)"
+          title="GitHub"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.68-3.76-1.32-3.76-1.32-.5-1.29-1.23-1.63-1.23-1.63-1.01-.7.08-.69.08-.69 1.12.08 1.71 1.15 1.71 1.15.99 1.7 2.6 1.21 3.23.93.1-.72.39-1.21.7-1.49-2.47-.28-5.07-1.24-5.07-5.5 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.11-1.45 3.05-1.15 3.05-1.15.61 1.54.23 2.68.11 2.96.72.78 1.15 1.78 1.15 3 0 4.27-2.61 5.21-5.09 5.49.4.35.76 1.02.76 2.06v3.05c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z"
+            />
+          </svg>
+        </a>
+      </nav>
       <div class="footer-ornament" aria-hidden="true">✣ &nbsp; ✣ &nbsp; ✣</div>
     </footer>
   </div>

@@ -26,6 +26,24 @@ afterEach(() => {
 })
 
 describe('chat form', () => {
+  it('renders accessible author and project links that open safely in a new tab', () => {
+    const wrapper = mount(App)
+    const links = wrapper.findAll('.footer-socials a')
+
+    expect(links).toHaveLength(3)
+    expect(links.map((link) => link.attributes('href'))).toEqual([
+      'https://maxandreev.dev/',
+      'https://www.linkedin.com/in/max-andreev-dev/',
+      'https://github.com/MaxAndreev27/kobzarai',
+    ])
+    for (const link of links) {
+      expect(link.attributes('target')).toBe('_blank')
+      expect(link.attributes('rel')).toContain('noopener')
+      expect(link.attributes('aria-label')).toContain('новій вкладці')
+      expect(link.find('svg').exists()).toBe(true)
+    }
+  })
+
   it('uses automatic hybrid search and displays the returned passage expanded', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => response })
     vi.stubGlobal('fetch', fetchMock)
