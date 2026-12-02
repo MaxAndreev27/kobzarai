@@ -99,6 +99,51 @@ describe('chat form', () => {
     expect(wrapper.get('.request-timer').text()).toBe(secondElapsed)
   })
 
+  it('counts down after generated answers and restarts for the next one', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ...response, status: 'ungrounded' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => response }))
+    const wrapper = mount(App)
+
+    expect(wrapper.find('.warm-countdown').exists()).toBe(false)
+    await wrapper.get('textarea').setValue('Питання')
+    await wrapper.get('form').trigger('submit')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.get('progress').attributes('value')).toBe('60')
+
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(wrapper.get('progress').attributes('value')).toBe('30')
+
+    await wrapper.get('form').trigger('submit')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.get('progress').attributes('value')).toBe('60')
+
+    await vi.advanceTimersByTimeAsync(61000)
+    expect(wrapper.get('progress').attributes('value')).toBe('0')
+    expect(wrapper.get('.warm-countdown').text()).toContain('може потребувати повторного запуску')
+    wrapper.unmount()
+  })
+
+  it('does not reset the countdown for source-only responses, refusals or errors', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => response })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ...response, status: 'sources' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ...response, status: 'refused' }) })
+      .mockResolvedValueOnce({ ok: false, status: 429 }))
+    const wrapper = mount(App)
+    await wrapper.get('textarea').setValue('Питання')
+
+    for (let i = 0; i < 4; i++) {
+      await wrapper.get('form').trigger('submit')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(wrapper.get('progress').attributes('value')).toBe(String(60 - i * 10))
+      await vi.advanceTimersByTimeAsync(10000)
+    }
+    wrapper.unmount()
+  })
+
   it('clearly identifies an answer not supported by sources', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,

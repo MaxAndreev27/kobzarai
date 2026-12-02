@@ -92,6 +92,11 @@ textarea::placeholder { color: #786956; opacity: 1; }
 .examples button:hover:not(:disabled) { border-color: #39819a; background: #e5f4f4; color: #194a61; }
 .examples button span { color: #a45b49; }
 .startup-notice { color: #594735; font-size: 1rem; line-height: 1.7; }
+.warm-countdown { margin-top: 20px; padding: 14px 16px; border: 1px solid #bdd8dc; border-radius: 6px; background: #f4fbfb; color: #34545c; }
+.warm-countdown-heading { display: flex; justify-content: space-between; gap: 12px; font-size: 1rem; line-height: 1.5; }
+.warm-countdown-heading strong { color: #235c80; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.warm-countdown progress { display: block; width: 100%; height: 8px; margin: 10px 0; accent-color: #3a855e; }
+.warm-countdown p { font-size: 0.875rem; line-height: 1.6; }
 .source summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 15px 0; font-size: 12px; font-weight: 700; }
 summary::-webkit-details-marker { display: none; }
 .settings-plus { font-size: 18px; font-weight: 400; color: #a04b3d; }

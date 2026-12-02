@@ -29,7 +29,11 @@ const error = ref("");
 const result = ref<ChatResponse | null>(null);
 const submittedQuestion = ref("");
 const elapsedMs = ref<number | null>(null);
+const warmSeconds = ref<number | null>(null);
 let requestTimer: ReturnType<typeof setInterval> | undefined;
+let warmTimer: ReturnType<typeof setInterval> | undefined;
+let warmDeadline = 0;
+const warmWindowSeconds = 60;
 
 const examples = [
   "Яку річку Україна називає братом у «Розритій могилі»?",
@@ -105,7 +109,25 @@ function formatElapsedTime(milliseconds: number | null): string {
   return `${((milliseconds ?? 0) / 1000).toFixed(1)} с`;
 }
 
-onUnmounted(stopRequestTimer);
+function updateWarmCountdown() {
+  warmSeconds.value = Math.max(0, Math.ceil((warmDeadline - performance.now()) / 1000));
+  if (warmSeconds.value === 0 && warmTimer !== undefined) {
+    clearInterval(warmTimer);
+    warmTimer = undefined;
+  }
+}
+
+function startWarmCountdown() {
+  if (warmTimer !== undefined) clearInterval(warmTimer);
+  warmDeadline = performance.now() + warmWindowSeconds * 1000;
+  updateWarmCountdown();
+  warmTimer = setInterval(updateWarmCountdown, 1000);
+}
+
+onUnmounted(() => {
+  stopRequestTimer();
+  if (warmTimer !== undefined) clearInterval(warmTimer);
+});
 
 async function submitQuestion() {
   if (!canSubmit.value) return;
@@ -150,6 +172,9 @@ async function submitQuestion() {
     if (!isChatResponse(data))
       throw new Error("Сервер повернув відповідь невідомого формату.");
     result.value = data;
+    if (data.status === "generated" || data.status === "ungrounded") {
+      startWarmCountdown();
+    }
   } catch (caught) {
     if (caught instanceof SyntaxError) {
       error.value = "Сервер повернув некоректний JSON.";
@@ -275,6 +300,25 @@ async function submitQuestion() {
             довше, поки сервіси запускаються. Після прогріву відповіді зазвичай
             надходять швидше.
           </p>
+
+          <div v-if="warmSeconds !== null" class="warm-countdown">
+            <div class="warm-countdown-heading">
+              <span>Орієнтовний відлік до можливого простою</span>
+              <strong>{{ warmSeconds }} с</strong>
+            </div>
+            <progress
+              :value="warmSeconds"
+              :max="warmWindowSeconds"
+              aria-label="Орієнтовний відлік до можливого простою"
+            ></progress>
+            <p>
+              Відлік починається після вашої відповіді ШІ. Фактичний стан
+              моделі залежить від Runpod та інших запитів і може відрізнятися.
+              <span v-if="warmSeconds === 0">
+                Наступний запит може потребувати повторного запуску.
+              </span>
+            </p>
+          </div>
 
           <div class="form-footer">
             <span class="footer-hint"
