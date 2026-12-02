@@ -5,7 +5,7 @@
 моделі. Знайдені фрагменти можуть бути нерелевантними, а модель — помилятися.
 Локально автентифікація за замовчуванням вимкнена: не відкривайте таку
 конфігурацію в недовірену мережу. Конфігурації Fly.io нижче призначені для
-публічного тестування з паролем, а не для повноцінної production-системи.
+публічного тестування, а не для повноцінної production-системи.
 
 Потрібні Python 3.12, `uv` та корпус із репозиторію. За замовчуванням генерацію
 виконує локальний Ollama з `qwen3:8b`; альтернативно можна явно вибрати
@@ -71,19 +71,17 @@ uv run --project backend python -m backend.build_embedding_index --overwrite
 [`backend/fly.toml`](fly.toml) і [`frontend/fly.toml`](../frontend/fly.toml)
 налаштовують **публічні** HTTP-сервіси з перенаправленням на HTTPS. Fly Proxy
 призупиняє неактивні машини (`suspend`) і запускає їх за запитом; перевірка
-простою не миттєва. Backend використовує 2 shared CPU і 4 GB RAM; BGE-M3
+простою не миттєва. Конфігурація backend передбачає 2 shared CPU і 3 GB RAM; BGE-M3
 та його попередньо обчислений індекс входять до контейнерного образу. Диск та інші ресурси можуть
 оплачуватися навіть під час призупинення; перевіряйте тарифи і стан машин.
 Перший deploy може виділити публічні IP і створює платні ресурси.
 
-Frontend захищає всі сторінки та `/api/` паролем HTTP Basic через HTTPS.
-Браузер передає пароль frontend, але nginx не пересилає його backend.
-Натомість nginx звертається до `<backend-app>.fly.dev` через HTTPS з перевіркою
-сертифіката та додає окремий серверний ключ `X-Kobzar-API-Key`. Backend
-вимагає цей ключ для всіх маршрутів, зокрема документації. Секретів немає в
-браузерному коді або Docker-образі. Не використовуйте пароль повторно.
-Це спільний пароль для обмеженого тесту, а не індивідуальні облікові записи,
-блокування користувачів чи повноцінний захист від атак.
+Frontend і `/api/` доступні без логіна та пароля, тому будь-хто може надсилати
+запити і запускати платну генерацію. Nginx звертається до
+`<backend-app>.fly.dev` через HTTPS з перевіркою сертифіката та додає окремий
+серверний ключ `X-Kobzar-API-Key`. Backend вимагає цей ключ для всіх маршрутів,
+зокрема документації. Ключа немає в браузерному коді або Docker-образі.
+Це не індивідуальні облікові записи чи повноцінний захист від атак.
 
 На backend діє ліміт **5 викликів генерації за 60 секунд на процес**, якщо
 автентифікацію увімкнено. Перевищення повертає HTTP 429 і `Retry-After`;
@@ -125,20 +123,15 @@ Runpod Serverless endpoint. Нічого з наведеного не створ
    fly secrets import --stage -a "$BACKEND_APP" < backend/.env.runpod
    ```
 
-3. Створіть випадковий ключ і bcrypt-хеш пароля та передайте їх через stdin
-   до Fly secrets. Потрібні `openssl` і `htpasswd` (Apache httpd tools);
-   `htpasswd` попросить пароль інтерактивно двічі. Запустіть команди разом в
-   одному локальному shell, **не вставляйте секрети в чат**:
+3. Створіть випадковий ключ і передайте його через stdin до Fly secrets.
+   Потрібен `openssl`. Запустіть команди разом в одному локальному shell,
+   **не вставляйте секрети в чат**:
 
    ```sh
-   FRONTEND_AUTH_USER=tester
    BACKEND_API_KEY="$(openssl rand -hex 32)"
-   FRONTEND_AUTH_HASH="$(htpasswd -nBC 10 "$FRONTEND_AUTH_USER" | cut -d: -f2-)"
    printf 'KOBZAR_API_KEY=%s\n' "$BACKEND_API_KEY" | fly secrets import --stage -a "$BACKEND_APP"
-   printf 'FRONTEND_AUTH_USER=%s\nFRONTEND_AUTH_HASH=%s\nBACKEND_API_KEY=%s\n' \
-     "$FRONTEND_AUTH_USER" "$FRONTEND_AUTH_HASH" "$BACKEND_API_KEY" \
-     | fly secrets import --stage -a "$FRONTEND_APP"
-   unset BACKEND_API_KEY FRONTEND_AUTH_HASH
+   printf 'BACKEND_API_KEY=%s\n' "$BACKEND_API_KEY" | fly secrets import --stage -a "$FRONTEND_APP"
+   unset BACKEND_API_KEY
    ```
 
    Переконайтесь, що кожна команда завершилась успішно. Backend і frontend
@@ -165,8 +158,8 @@ Runpod Serverless endpoint. Нічого з наведеного не створ
 Frontend у CI отримує ім'я backend із `FLY_BACKEND_APP`; для ручного deploy
 використовується адреса `kobzarai-backend.fly.dev` із конфігурації frontend.
 Після deploy відкрийте
-`https://<frontend-app>.fly.dev`, введіть задані ім'я та пароль і перевірте
-запит. Без ключа публічний backend повинен відповідати 401.
+`https://<frontend-app>.fly.dev` без входу і перевірте запит.
+Без ключа публічний backend повинен відповідати 401.
 Перевірте `fly status -a <app>` та через кілька хвилин простою — стан машин;
 наступний запит має їх розбудити. Завершення CI не підтверджує роботу Runpod,
 TLS, довгого запиту або suspend/autostart у конкретному розгортанні.

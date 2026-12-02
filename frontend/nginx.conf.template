@@ -7,8 +7,6 @@ server {
     root /usr/share/nginx/html;
     index index.html;
     resolver ${DNS_RESOLVER} valid=10s ipv6=on;
-    auth_basic "KobzarAI";
-    auth_basic_user_file /etc/nginx/kobzar-users;
     limit_req zone=frontend_access burst=30 nodelay;
     limit_req_status 429;
 

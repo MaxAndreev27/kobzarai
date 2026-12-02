@@ -10,7 +10,7 @@ passages may be irrelevant or misattributed, and the model can invent facts
 even when sources are provided. Responses require human verification. Local API
 authentication is disabled by default; do not expose that configuration to an
 untrusted network. See the [Fly.io setup](backend/README.md#flyio-і-github-actions)
-for the password-protected test deployment and its limitations.
+for the public test deployment and its limitations.
 
 ## Repository
 
