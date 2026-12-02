@@ -201,11 +201,11 @@ async function submitQuestion() {
         <figure class="portrait">
           <div class="portrait-frame">
             <img
-              src="/shevchenko-portrait.jpg"
-              alt="Архівна фотографія Тараса Шевченка"
+              src="/shevchenko-portrait-1858.jpg"
+              alt="Фотопортрет Тараса Шевченка"
             />
           </div>
-          <figcaption>ТАРАС ШЕВЧЕНКО <span>·</span> XIX СТОЛІТТЯ</figcaption>
+          <figcaption>ТАРАС ШЕВЧЕНКО <span>·</span> 1858</figcaption>
         </figure>
         <div class="hero-aside" aria-hidden="true">
           <span>ДО ДЖЕРЕЛА</span><i></i><span>З ПОВАГОЮ</span>
@@ -375,9 +375,9 @@ async function submitQuestion() {
         <p>Слово минулого. Розмова сьогодні.</p>
       </div>
       <div class="footer-credit">
-        ПОРТРЕТ: АНДРІЙ ДЕНЬЄР ·
+        ФОТОПОРТРЕТ ·
         <a
-          href="https://commons.wikimedia.org/wiki/File:%D0%A2._%D0%93._%D0%A8%D0%B5%D0%B2%D1%87%D0%B5%D0%BD%D0%BA%D0%BE._%D0%9A%D0%B2%D1%96%D1%82%D0%B5%D0%BD%D1%8C_1859.jpg"
+          href="https://commons.wikimedia.org/wiki/File:Taras_H._Shevchenko.jpg"
           target="_blank"
           rel="noopener noreferrer"
           >WIKIMEDIA COMMONS ↗</a

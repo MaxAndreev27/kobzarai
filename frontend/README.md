@@ -53,9 +53,8 @@ pnpm --dir frontend preview
 
 ## Зображення та шрифти
 
-Портрет — фотографія Андрія Деньєра з
-[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:%D0%A2._%D0%93._%D0%A8%D0%B5%D0%B2%D1%87%D0%B5%D0%BD%D0%BA%D0%BE._%D0%9A%D0%B2%D1%96%D1%82%D0%B5%D0%BD%D1%8C_1859.jpg),
-позначена там як суспільне надбання. На сторінці джерела рік у назві
-та в описі відрізняється; в інтерфейсі вказано лише XIX століття.
+Портрет — фотографія Тараса Шевченка 1858 року з
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Taras_H._Shevchenko.jpg),
+позначена там як суспільне надбання.
 Шрифти Cormorant Garamond і Manrope встановлюються локально через Fontsource
 та ліцензовані за SIL Open Font License 1.1; копії ліцензій — у `public/`.
