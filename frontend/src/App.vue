@@ -129,6 +129,21 @@ onUnmounted(() => {
   if (warmTimer !== undefined) clearInterval(warmTimer);
 });
 
+function handleQuestionKeydown(event: KeyboardEvent) {
+  if (
+    event.key !== "Enter" ||
+    event.shiftKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.metaKey ||
+    event.isComposing ||
+    event.keyCode === 229
+  ) return;
+
+  event.preventDefault();
+  if (!event.repeat) void submitQuestion();
+}
+
 async function submitQuestion() {
   if (!canSubmit.value) return;
 
@@ -272,11 +287,13 @@ async function submitQuestion() {
               rows="3"
               placeholder="Наприклад, про що йдеться у «Заповіті»?"
               aria-describedby="input-hint"
+              @keydown="handleQuestionKeydown"
             ></textarea>
             <div class="input-bottom">
               <span id="input-hint"
                 >Для пошуку в корпусі вкажіть назву твору або цитату в лапках
-                (щонайменше чотири слова).</span
+                (щонайменше чотири слова). Enter — надіслати, Shift+Enter —
+                новий рядок.</span
               >
               <span>{{ question.length }} / 4000</span>
             </div>

@@ -71,6 +71,29 @@ describe('chat form', () => {
     expect(wrapper.find('select').exists()).toBe(false)
   })
 
+  it('submits with Enter but not with Shift+Enter or while composing text', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => response })
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(App)
+    const textarea = wrapper.get('textarea')
+
+    await textarea.trigger('keydown', { key: 'Enter' })
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await textarea.setValue('Питання')
+    await textarea.trigger('keydown', { key: 'Enter', shiftKey: true })
+    await textarea.trigger('keydown', { key: 'Enter', isComposing: true })
+    await textarea.trigger('keydown', { key: 'Enter', keyCode: 229 })
+    await textarea.trigger('keydown', { key: 'Enter', repeat: true })
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await textarea.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).question).toBe('Питання')
+    wrapper.unmount()
+  })
+
   it('updates the request timer, stops it on response, and resets it for the next request', async () => {
     vi.useFakeTimers()
     const pendingResponses: Array<(value: {
