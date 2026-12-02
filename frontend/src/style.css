@@ -101,6 +101,8 @@ details[open] > summary .settings-plus { transform: rotate(45deg); }
 .submit-button:disabled { opacity: .55; }
 .submit-button span { font-size: 17px; }
 .feedback { margin-top: 26px; padding: 16px; border: 1px solid #d1bfa5; color: #665340; font-size: 13px; line-height: 1.6; }
+.feedback-timing { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.request-timer { color: #923e32; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .feedback-error { border-color: #aa594a; color: #863d31; }
 .result { margin-top: 46px; border-top: 1px solid #bda88e; padding-top: 34px; }
 .result-question { font-size: 12px; color: #8a7966; margin-top: 26px; }
@@ -146,5 +148,6 @@ details[open] > summary .settings-plus { transform: rotate(45deg); }
   .eyebrow { font-size: 9px; letter-spacing: .1em; }
   .section-number, .footer-hint { display: none; }
   .form-footer .submit-button { width: 100%; }
+  .feedback-timing { align-items: flex-start; flex-direction: column; gap: 6px; }
   .footer-ornament { display: none; }
 }

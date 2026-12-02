@@ -21,6 +21,7 @@ const response = {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -50,6 +51,49 @@ describe('chat form', () => {
     expect(wrapper.get('.source').attributes('open')).toBeDefined()
     expect(wrapper.get('.result-warning').text()).toContain('не обов’язково містять відповідь')
     expect(wrapper.find('select').exists()).toBe(false)
+  })
+
+  it('updates the request timer, stops it on response, and resets it for the next request', async () => {
+    vi.useFakeTimers()
+    const pendingResponses: Array<(value: {
+      ok: boolean
+      json: () => Promise<typeof response>
+    }) => void> = []
+    const fetchMock = vi.fn(() => new Promise<{
+      ok: boolean
+      json: () => Promise<typeof response>
+    }>((resolve) => pendingResponses.push(resolve)))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(App)
+
+    await wrapper.get('textarea').setValue('Перше питання')
+    await wrapper.get('form').trigger('submit')
+    await vi.advanceTimersByTimeAsync(1300)
+    expect(wrapper.get('.request-timer').text()).toContain('1.3 с')
+
+    pendingResponses[0]({ ok: true, json: async () => response })
+    await Promise.resolve()
+    await Promise.resolve()
+    await wrapper.vm.$nextTick()
+    const firstElapsed = wrapper.get('.request-timer').text()
+    expect(firstElapsed).toContain('Час запиту')
+
+    await vi.advanceTimersByTimeAsync(500)
+    expect(wrapper.get('.request-timer').text()).toBe(firstElapsed)
+
+    await wrapper.get('textarea').setValue('Друге питання')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.get('.request-timer').text()).toContain('0.0 с')
+    await vi.advanceTimersByTimeAsync(700)
+    expect(wrapper.get('.request-timer').text()).toContain('0.7 с')
+
+    pendingResponses[1]({ ok: true, json: async () => response })
+    await Promise.resolve()
+    await Promise.resolve()
+    await wrapper.vm.$nextTick()
+    const secondElapsed = wrapper.get('.request-timer').text()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(wrapper.get('.request-timer').text()).toBe(secondElapsed)
   })
 
   it('clearly identifies an answer not supported by sources', async () => {

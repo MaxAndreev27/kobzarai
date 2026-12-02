@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref } from "vue";
 
 type RetrievalMethod = "lexical" | "hybrid";
 
@@ -28,6 +28,8 @@ const loading = ref(false);
 const error = ref("");
 const result = ref<ChatResponse | null>(null);
 const submittedQuestion = ref("");
+const elapsedMs = ref<number | null>(null);
+let requestTimer: ReturnType<typeof setInterval> | undefined;
 
 const examples = [
   "Яку річку Україна називає братом у «Розритій могилі»?",
@@ -92,8 +94,28 @@ function sourceUrl(url: string): string | undefined {
   }
 }
 
+function stopRequestTimer() {
+  if (requestTimer !== undefined) {
+    clearInterval(requestTimer);
+    requestTimer = undefined;
+  }
+}
+
+function formatElapsedTime(milliseconds: number | null): string {
+  return `${((milliseconds ?? 0) / 1000).toFixed(1)} с`;
+}
+
+onUnmounted(stopRequestTimer);
+
 async function submitQuestion() {
   if (!canSubmit.value) return;
+
+  stopRequestTimer();
+  const startedAt = performance.now();
+  elapsedMs.value = 0;
+  requestTimer = setInterval(() => {
+    elapsedMs.value = performance.now() - startedAt;
+  }, 100);
 
   const prompt = question.value.trim();
   loading.value = true;
@@ -138,6 +160,8 @@ async function submitQuestion() {
         caught instanceof Error ? caught.message : "Сталася невідома помилка.";
     }
   } finally {
+    stopRequestTimer();
+    elapsedMs.value = performance.now() - startedAt;
     loading.value = false;
   }
 }
@@ -258,8 +282,18 @@ async function submitQuestion() {
           </div>
         </form>
 
-        <div v-if="loading" class="feedback" role="status">
-          Шукаємо фрагменти та готуємо відповідь. Це може зайняти кілька хвилин.
+        <div
+          v-if="loading || elapsedMs !== null"
+          class="feedback feedback-timing"
+        >
+          <span v-if="loading" role="status">
+            Шукаємо фрагменти та готуємо відповідь. Це може зайняти кілька хвилин.
+          </span>
+          <span v-else>Запит завершено.</span>
+          <strong class="request-timer" aria-live="off">
+            {{ loading ? "Минуло" : "Час запиту" }}:
+            {{ formatElapsedTime(elapsedMs) }}
+          </strong>
         </div>
         <div v-if="error" class="feedback feedback-error" role="alert">
           <strong>Не вдалося виконати запит.</strong> {{ error }}
