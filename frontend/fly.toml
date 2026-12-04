@@ -1,4 +1,4 @@
-app = "kobzarai-frontend"
+app = "kobzarai"
 
 [build]
   dockerfile = "Dockerfile"
