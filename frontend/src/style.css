@@ -19,11 +19,11 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; }
-button, textarea { font: inherit; }
+button, textarea, select { font: inherit; }
 button, summary { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 a { color: inherit; }
-button:focus-visible, a:focus-visible, textarea:focus-visible, summary:focus-visible {
+button:focus-visible, a:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible {
   outline: 2px solid #235c80;
   outline-offset: 3px;
 }
@@ -47,6 +47,8 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, summary:focus-vis
 .header-link { color: #235c80; text-decoration: none; letter-spacing: .06em; text-transform: uppercase; }
 .header-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .header-link span { color: #b43b32; font-size: 14px; }
+.header-actions { display: flex; align-items: center; gap: 18px; }
+.language-switcher { max-width: 130px; padding: 8px; border: 1px solid #b8d1d6; border-radius: 6px; background: #fffefa; color: #284f60; font-size: 0.875rem; }
 .ornament-rule { height: 12px; position: relative; text-align: center; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12' viewBox='0 0 48 12'%3E%3Cpath d='M0 6h7l5-5 5 5-5 5-5-5m10 0h14l5-5 5 5-5 5-5-5h17' fill='none' stroke='%23bf4b3b' stroke-width='1.3'/%3E%3Cpath d='M12 4v4m-2-2h4M36 4v4m-2-2h4' stroke='%232b6985' stroke-width='1.2'/%3E%3C/svg%3E") repeat-x center; }
 .ornament-rule span { display: none; }
 .hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 300px 50px; align-items: center; gap: 65px; padding: 67px 28px 75px; }
@@ -160,6 +162,8 @@ details[open] > summary .settings-plus { transform: rotate(45deg); }
   .site-footer { flex-wrap: wrap; }
 }
 @media (max-width: 480px) {
+  .masthead { flex-wrap: wrap; gap: 8px 16px; padding: 12px 0; }
+  .header-actions { flex-wrap: wrap; gap: 8px 14px; }
   .hero { grid-template-columns: 1fr; gap: 26px; }
   .portrait { width: min(180px, 65%); justify-self: center; }
   .portrait-frame { border-width: 5px; }

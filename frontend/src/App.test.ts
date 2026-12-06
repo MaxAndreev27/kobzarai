@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
+import { browserLocale } from './i18n'
 
 const response = {
   experimental: true,
@@ -20,9 +21,64 @@ const response = {
   corpus_sha256: 'hash',
 }
 
+beforeEach(() => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue('uk-UA')
+})
+
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('interface language', () => {
+  it('detects Ukrainian variants and falls back to English for other languages', () => {
+    expect(browserLocale('uk')).toBe('uk')
+    expect(browserLocale('UK-ua')).toBe('uk')
+    expect(browserLocale('en-US')).toBe('en')
+    expect(browserLocale('fr-FR')).toBe('en')
+    expect(browserLocale('')).toBe('en')
+    expect(browserLocale('ukrainian')).toBe('en')
+  })
+
+  it('starts in the browser language and switches the interface without changing the question', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US')
+    const wrapper = mount(App)
+    expect(wrapper.get('#workspace-title').text()).toBe('What shall we talk about?')
+    expect(document.documentElement.lang).toBe('en')
+    expect(wrapper.get('textarea').attributes('placeholder')).toContain('For example')
+    await wrapper.get('textarea').setValue('Моє запитання')
+    await wrapper.get('.language-switcher').setValue('uk')
+    expect(wrapper.get('#workspace-title').text()).toBe('Про що поговоримо?')
+    expect(document.documentElement.lang).toBe('uk')
+    expect(document.title).toContain('Кобзар')
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Моє запитання')
+    wrapper.unmount()
+  })
+
+  it('translates an existing error and result while preserving server content', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 429 })
+      .mockResolvedValueOnce({ ok: true, json: async () => response }))
+    const wrapper = mount(App)
+    await wrapper.get('textarea').setValue('Питання')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    await wrapper.get('.language-switcher').setValue('en')
+    expect(wrapper.get('[role="alert"]').text()).toContain('Too many requests')
+    expect(wrapper.get('.request-timer').text()).toContain('Request time')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('#result-title').text()).toBe('Answer')
+    expect(wrapper.get('.result-answer').text()).toBe(response.answer)
+    expect(wrapper.get('.source-content p').text()).toBe(response.sources[0].text)
+    expect(wrapper.get('.result-answer').attributes('lang')).toBe('uk')
+    await wrapper.get('.language-switcher').setValue('uk')
+    expect(wrapper.get('#result-title').text()).toBe('Відповідь')
+    expect(wrapper.get('.result-warning').text()).toContain('може містити помилки')
+    wrapper.unmount()
+  })
 })
 
 describe('chat form', () => {
@@ -68,7 +124,7 @@ describe('chat form', () => {
     expect(wrapper.get('.source-content a').attributes('href')).toBe('https://example.org/work')
     expect(wrapper.get('.source').attributes('open')).toBeDefined()
     expect(wrapper.get('.result-warning').text()).toContain('не обов’язково містять відповідь')
-    expect(wrapper.find('select').exists()).toBe(false)
+    expect(wrapper.find('form select').exists()).toBe(false)
   })
 
   it('submits with Enter but not with Shift+Enter or while composing text', async () => {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from "vue";
+import { computed, onUnmounted, ref, watchEffect } from "vue";
+import { browserLocale, messages, type Locale } from "./i18n";
 
 type RetrievalMethod = "lexical" | "hybrid";
 
@@ -25,7 +26,13 @@ interface ChatResponse {
 
 const question = ref("");
 const loading = ref(false);
-const error = ref("");
+const locale = ref<Locale>(browserLocale(navigator.language));
+const text = computed(() => messages[locale.value]);
+const error = ref<
+  | { kind: "http"; status: number }
+  | { kind: "invalidResponse" | "invalidJson" | "networkError" | "unknownError"; message?: string }
+  | null
+>(null);
 const result = ref<ChatResponse | null>(null);
 const submittedQuestion = ref("");
 const elapsedMs = ref<number | null>(null);
@@ -35,21 +42,36 @@ let warmTimer: ReturnType<typeof setInterval> | undefined;
 let warmDeadline = 0;
 const warmWindowSeconds = 60;
 
-const examples = [
-  "Яку річку Україна називає братом у «Розритій могилі»?",
-  "З якого твору рядки «Не вмирає душа наша, не вмирає воля»?",
-];
+watchEffect(() => {
+  document.documentElement.lang = locale.value;
+  document.title = locale.value === "uk"
+    ? "Кобзар AI — розмова про твори Тараса Шевченка"
+    : "Kobzar AI — a conversation about Taras Shevchenko's works";
+});
+
+const errorMessage = computed(() => {
+  if (!error.value) return "";
+  if (error.value.kind !== "http")
+    return error.value.message ?? text.value[error.value.kind];
+  const details: Record<number, string> = {
+    422: text.value.error422,
+    429: text.value.error429,
+    502: text.value.error502,
+    504: text.value.error504,
+  };
+  return `${text.value.serverError} (${error.value.status}). ${details[error.value.status] ?? text.value.errorRetry}`;
+});
 
 const canSubmit = computed(
   () => question.value.trim().length > 0 && !loading.value,
 );
 const responseHeading = computed(() => {
   if (result.value?.retrieval_status === "term_not_found")
-    return "Збігів не знайдено";
-  if (result.value?.status === "sources") return "Знайдені фрагменти";
-  if (result.value?.status === "refused") return "Потрібне уточнення";
-  if (result.value?.status === "ungrounded") return "Відповідь без джерел";
-  return "Відповідь";
+    return text.value.noMatches;
+  if (result.value?.status === "sources") return text.value.foundFragments;
+  if (result.value?.status === "refused") return text.value.clarification;
+  if (result.value?.status === "ungrounded") return text.value.ungroundedHeading;
+  return text.value.answer;
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -106,7 +128,7 @@ function stopRequestTimer() {
 }
 
 function formatElapsedTime(milliseconds: number | null): string {
-  return `${((milliseconds ?? 0) / 1000).toFixed(1)} с`;
+  return `${((milliseconds ?? 0) / 1000).toFixed(1)} ${text.value.seconds}`;
 }
 
 function updateWarmCountdown() {
@@ -156,7 +178,7 @@ async function submitQuestion() {
 
   const prompt = question.value.trim();
   loading.value = true;
-  error.value = "";
+  error.value = null;
   result.value = null;
   submittedQuestion.value = prompt;
 
@@ -173,31 +195,28 @@ async function submitQuestion() {
       }),
     });
     if (!response.ok) {
-      const details: Record<number, string> = {
-        422: "Перевірте запит і вибрані налаштування.",
-        429: "Забагато запитів. Зачекайте хвилину й спробуйте ще раз.",
-        502: "Не вдалося виконати пошук або отримати відповідь від сервісу.",
-        504: "Час очікування пошуку або генерації вичерпано.",
-      };
-      throw new Error(
-        `Помилка сервера (${response.status}). ${details[response.status] ?? "Спробуйте ще раз."}`,
-      );
+      error.value = { kind: "http", status: response.status };
+      return;
     }
     const data: unknown = await response.json();
-    if (!isChatResponse(data))
-      throw new Error("Сервер повернув відповідь невідомого формату.");
+    if (!isChatResponse(data)) {
+      error.value = { kind: "invalidResponse" };
+      return;
+    }
     result.value = data;
     if (data.status === "generated" || data.status === "ungrounded") {
       startWarmCountdown();
     }
   } catch (caught) {
     if (caught instanceof SyntaxError) {
-      error.value = "Сервер повернув некоректний JSON.";
+      error.value = { kind: "invalidJson" };
     } else if (caught instanceof TypeError) {
-      error.value = "Не вдалося з’єднатися з сервером.";
+      error.value = { kind: "networkError" };
     } else {
-      error.value =
-        caught instanceof Error ? caught.message : "Сталася невідома помилка.";
+      error.value = {
+        kind: "unknownError",
+        message: caught instanceof Error ? caught.message : undefined,
+      };
     }
   } finally {
     stopRequestTimer();
@@ -210,16 +229,20 @@ async function submitQuestion() {
 <template>
   <div class="page">
     <header class="masthead">
-      <a class="brand" href="#top" aria-label="Кобзар AI — на початок">
+      <a class="brand" href="#top" :aria-label="text.brandLabel">
         <span class="brand-mark" aria-hidden="true">✣</span>
-        <span>КОБЗАР<span class="brand-accent"> AI</span></span>
+        <span>{{ text.brand }}<span class="brand-accent"> AI</span></span>
       </a>
       <div class="masthead-note">
-        <span class="status-dot"></span> ЕКСПЕРИМЕНТАЛЬНИЙ ПРОЄКТ
+        <span class="status-dot"></span> {{ text.projectNote }}
       </div>
-      <a class="header-link" href="#about"
-        >Про проєкт <span aria-hidden="true">↗</span></a
-      >
+      <div class="header-actions">
+        <a class="header-link" href="#about">{{ text.aboutLink }} <span aria-hidden="true">↗</span></a>
+        <select v-model="locale" class="language-switcher" :aria-label="text.language">
+          <option value="uk" lang="uk">Українська</option>
+          <option value="en" lang="en">English</option>
+        </select>
+      </div>
     </header>
 
     <main id="top" class="main">
@@ -227,28 +250,25 @@ async function submitQuestion() {
       <section class="hero" aria-labelledby="page-title">
         <div class="hero-copy">
           <div class="eyebrow">
-            <span class="eyebrow-line"></span> СЛОВО, ЩО ЄДНАЄ ЧАСИ
+            <span class="eyebrow-line"></span> {{ text.eyebrow }}
           </div>
-          <h1 id="page-title">Розмова<br />з <em>Кобзарем</em></h1>
-          <p class="hero-description">
-            Простір для знайомства з поезією Тараса Шевченка. Запитуйте про
-            твори, знаходьте рядки та відкривайте їх наново.
-          </p>
+          <h1 id="page-title">{{ text.heroTitle }}<br /><em>{{ text.heroTitleAccent }}</em></h1>
+          <p class="hero-description">{{ text.heroDescription }}</p>
           <div class="hero-signature">
-            <span aria-hidden="true">✳</span> СЛОВО МАЄ ПАМ’ЯТЬ
+            <span aria-hidden="true">✳</span> {{ text.signature }}
           </div>
         </div>
         <figure class="portrait">
           <div class="portrait-frame">
             <img
               src="/shevchenko-portrait-1858.jpg"
-              alt="Фотопортрет Тараса Шевченка"
+              :alt="text.portraitAlt"
             />
           </div>
-          <figcaption>ТАРАС ШЕВЧЕНКО <span>·</span> 1858</figcaption>
+          <figcaption>{{ text.portraitCaption }} <span>·</span> 1858</figcaption>
         </figure>
         <div class="hero-aside" aria-hidden="true">
-          <span>ДО ДЖЕРЕЛА</span><i></i><span>З ПОВАГОЮ</span>
+          <span>{{ text.asideSource }}</span><i></i><span>{{ text.asideRespect }}</span>
         </div>
       </section>
 
@@ -256,9 +276,9 @@ async function submitQuestion() {
         <div class="section-heading">
           <div>
             <div class="eyebrow">
-              <span class="red-diamond">◆</span> ВАШЕ ЗАПИТАННЯ
+              <span class="red-diamond">◆</span> {{ text.questionEyebrow }}
             </div>
-            <h2 id="workspace-title">Про що поговоримо?</h2>
+            <h2 id="workspace-title">{{ text.workspaceTitle }}</h2>
           </div>
           <div class="section-number" aria-hidden="true">
             01 <span>/</span> 02
@@ -267,16 +287,12 @@ async function submitQuestion() {
 
         <div class="notice">
           <span class="notice-icon" aria-hidden="true">✳</span>
-          <p>
-            Це ШІ-співрозмовник, натхненний Шевченком, а не історична особа.
-            Відповіді можуть містити помилки — звіряйте їх із джерелами. Кожне
-            запитання обробляється окремо, без пам’яті попередніх.
-          </p>
+          <p>{{ text.notice }}</p>
         </div>
 
         <form class="question-form" @submit.prevent="submitQuestion">
           <label class="input-label" for="question"
-            >Ваше запитання <span>✦</span></label
+            >{{ text.questionLabel }} <span>✦</span></label
           >
           <div class="input-wrap">
             <textarea
@@ -285,26 +301,25 @@ async function submitQuestion() {
               :disabled="loading"
               maxlength="4000"
               rows="3"
-              placeholder="Наприклад, про що йдеться у «Заповіті»?"
+              :placeholder="text.placeholder"
               aria-describedby="input-hint"
               @keydown="handleQuestionKeydown"
             ></textarea>
             <div class="input-bottom">
               <span id="input-hint"
-                >Для пошуку в корпусі вкажіть назву твору або цитату в лапках
-                (щонайменше чотири слова). Enter — надіслати, Shift+Enter —
-                новий рядок.</span
+                >{{ text.inputHint }}</span
               >
               <span>{{ question.length }} / 4000</span>
             </div>
           </div>
 
           <div class="examples">
-            <span>СПРОБУЙТЕ ЗАПИТАТИ</span>
+            <span>{{ text.examplesLabel }}</span>
             <button
-              v-for="example in examples"
+              v-for="example in text.examples"
               :key="example"
               type="button"
+              lang="uk"
               :disabled="loading"
               @click="question = example"
             >
@@ -312,38 +327,30 @@ async function submitQuestion() {
             </button>
           </div>
 
-          <p class="startup-notice">
-            Після простою перший запит може тривати приблизно 2,5 хвилини або
-            довше, поки сервіси запускаються. Після прогріву відповіді зазвичай
-            надходять швидше.
-          </p>
+          <p class="startup-notice">{{ text.startupNotice }}</p>
 
           <div v-if="warmSeconds !== null" class="warm-countdown">
             <div class="warm-countdown-heading">
-              <span>Орієнтовний відлік до можливого простою</span>
-              <strong>{{ warmSeconds }} с</strong>
+              <span>{{ text.warmHeading }}</span>
+              <strong>{{ warmSeconds }} {{ text.seconds }}</strong>
             </div>
             <progress
               :value="warmSeconds"
               :max="warmWindowSeconds"
-              aria-label="Орієнтовний відлік до можливого простою"
+              :aria-label="text.warmHeading"
             ></progress>
             <p>
-              Відлік починається після вашої відповіді ШІ. Фактичний стан
-              моделі залежить від Runpod та інших запитів і може відрізнятися.
-              <span v-if="warmSeconds === 0">
-                Наступний запит може потребувати повторного запуску.
-              </span>
+              {{ text.warmDescription }}
+              <span v-if="warmSeconds === 0">{{ text.warmExpired }}</span>
             </p>
           </div>
 
           <div class="form-footer">
             <span class="footer-hint"
-              ><span aria-hidden="true">✧</span> ПОШУК У ТЕКСТАХ І ВІДПОВІДЬ
-              ШІ</span
+              ><span aria-hidden="true">✧</span> {{ text.footerHint }}</span
             >
             <button class="submit-button" type="submit" :disabled="!canSubmit">
-              {{ loading ? "Шукаємо відповідь…" : "Запитати" }}
+              {{ loading ? text.submitting : text.submit }}
               <span aria-hidden="true">{{ loading ? "···" : "↗" }}</span>
             </button>
           </div>
@@ -354,17 +361,17 @@ async function submitQuestion() {
           class="feedback feedback-timing"
         >
           <span v-if="loading" role="status">
-            Шукаємо фрагменти та готуємо відповідь. Це може зайняти кілька хвилин.
+            {{ text.loading }}
           </span>
-          <span v-else>Запит завершено.</span>
+          <span v-else>{{ text.completed }}</span>
           <strong class="request-timer" aria-live="off">
-            {{ loading ? "Минуло" : "Час запиту" }}:
+            {{ loading ? text.elapsed : text.requestTime }}:
             {{ formatElapsedTime(elapsedMs) }}
           </strong>
         </div>
         <div v-if="error" class="feedback feedback-error" role="alert">
-          <strong>Не вдалося виконати запит.</strong> {{ error }}
-          Перевірте доступність FastAPI та сервісу генерації.
+          <strong>{{ text.errorHeading }}</strong> {{ errorMessage }}
+          {{ text.errorHint }}
         </div>
 
         <section
@@ -376,7 +383,7 @@ async function submitQuestion() {
           <div class="result-heading">
             <div>
               <div class="eyebrow">
-                <span class="red-diamond">◆</span> РЕЗУЛЬТАТ
+                <span class="red-diamond">◆</span> {{ text.resultLabel }}
               </div>
               <h2 id="result-title">{{ responseHeading }}</h2>
             </div>
@@ -385,17 +392,15 @@ async function submitQuestion() {
             >
           </div>
           <p class="result-question">{{ submittedQuestion }}</p>
-          <p class="result-answer">{{ result.answer }}</p>
+          <p class="result-answer" lang="uk">{{ result.answer }}</p>
           <p v-if="result.status === 'generated'" class="result-warning">
-            Відповідь згенерована ШІ та може містити помилки. Знайдені фрагменти
-            не обов’язково містять відповідь — перевірте їх самостійно.
+            {{ text.generatedWarning }}
           </p>
           <p v-if="result.status === 'ungrounded'" class="result-warning">
-            Джерело не знайдено або не вдалося визначити однозначно. Це загальна
-            відповідь ШІ без підтвердження корпусом; вона може містити помилки.
+            {{ text.ungroundedWarning }}
           </p>
           <p v-if="result.sources.length" class="sources-heading">
-            ЗНАЙДЕНІ ФРАГМЕНТИ
+            {{ text.sourcesLabel }}
             <span>{{ String(result.sources.length).padStart(2, "0") }}</span>
           </p>
           <details
@@ -409,20 +414,20 @@ async function submitQuestion() {
                 ><span class="source-number">{{
                   String(index + 1).padStart(2, "0")
                 }}</span>
-                {{ source.title }}</span
+                <span lang="uk">{{ source.title }}</span></span
               ><span class="settings-plus" aria-hidden="true">+</span>
             </summary>
             <div class="source-content">
-              <p>{{ source.text }}</p>
+              <p lang="uk">{{ source.text }}</p>
               <a
                 v-if="sourceUrl(source.url)"
                 :href="sourceUrl(source.url)"
                 target="_blank"
                 rel="noopener noreferrer"
-                >Відкрити джерело ↗</a
+                >{{ text.openSource }}</a
               >
               <span v-else class="source-link-error"
-                >Посилання на джерело недоступне.</span
+                >{{ text.sourceUnavailable }}</span
               >
             </div>
           </details>
@@ -431,33 +436,26 @@ async function submitQuestion() {
 
       <section id="about" class="about-rag" aria-labelledby="about-title">
         <div class="eyebrow">
-          <span class="red-diamond">◆</span> ПРО ПРОЄКТ
+          <span class="red-diamond">◆</span> {{ text.aboutLabel }}
         </div>
-        <h2 id="about-title">Як це працює?</h2>
-        <p>
-          Кобзар AI використовує RAG — підхід, що поєднує пошук у текстах із
-          відповідями штучного інтелекту.
-        </p>
+        <h2 id="about-title">{{ text.aboutTitle }}</h2>
+        <p>{{ text.aboutIntro }}</p>
         <ol>
-          <li>Ви ставите запитання, вказуючи назву твору або цитату в лапках.</li>
-          <li>Система шукає відповідний твір і добирає фрагменти з його тексту.</li>
-          <li>ШІ формує відповідь із допомогою знайдених фрагментів, які можна переглянути.</li>
+          <li>{{ text.aboutStep1 }}</li>
+          <li>{{ text.aboutStep2 }}</li>
+          <li>{{ text.aboutStep3 }}</li>
         </ol>
-        <p>
-          Якщо джерело не знайдено, ШІ може відповісти без нього або попросити
-          уточнення. Знайдені фрагменти не завжди містять відповідь, а ШІ може
-          помилятися — перевіряйте інформацію за джерелами.
-        </p>
+        <p>{{ text.aboutOutro }}</p>
       </section>
     </main>
 
     <footer class="site-footer">
       <div>
-        <strong>КОБЗАР<span> AI</span></strong>
-        <p>Слово минулого. Розмова сьогодні.</p>
+        <strong>{{ text.brand }}<span> AI</span></strong>
+        <p>{{ text.footerTagline }}</p>
       </div>
       <div class="footer-credit">
-        ФОТОПОРТРЕТ ·
+        {{ text.photoCredit }} ·
         <a
           href="https://commons.wikimedia.org/wiki/File:Taras_H._Shevchenko.jpg"
           target="_blank"
@@ -465,13 +463,13 @@ async function submitQuestion() {
           >WIKIMEDIA COMMONS ↗</a
         >
       </div>
-      <nav class="footer-socials" aria-label="Посилання автора проєкту">
+      <nav class="footer-socials" :aria-label="text.socialLabel">
         <a
           href="https://maxandreev.dev/"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Портфоліо Максима Андрєєва (відкриється в новій вкладці)"
-          title="Портфоліо"
+          :aria-label="text.portfolioLabel"
+          :title="text.portfolioTitle"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />
@@ -482,7 +480,7 @@ async function submitQuestion() {
           href="https://www.linkedin.com/in/max-andreev-dev/"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="LinkedIn Максима Андрєєва (відкриється в новій вкладці)"
+          :aria-label="text.linkedinLabel"
           title="LinkedIn"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -495,7 +493,7 @@ async function submitQuestion() {
           href="https://github.com/MaxAndreev27/kobzarai"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Репозиторій KobzarAI на GitHub (відкриється в новій вкладці)"
+          :aria-label="text.githubLabel"
           title="GitHub"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
