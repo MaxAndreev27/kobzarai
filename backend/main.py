@@ -29,7 +29,7 @@ CORPUS_PATH = Path(
 EMBEDDING_INDEX_PATH = Path(
     os.environ.get("KOBZAR_EMBEDDING_INDEX", DEFAULT_INDEX_PATH)
 )
-MODEL = "qwen3:8b"
+MODEL = "qwen3.5:9b"
 OLLAMA_CHAT = "http://127.0.0.1:11434/api/chat"
 RUNPOD_MODEL = "qwen/qwen3-8b"
 RUNPOD_WAIT_SECONDS = 360
