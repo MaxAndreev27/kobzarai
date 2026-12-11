@@ -32,7 +32,7 @@ unsupported by the corpus; it does not search the whole corpus by meaning.
 ## Getting started
 
 You need Python 3.12, [uv](https://docs.astral.sh/uv/), and a local
-running [Ollama](https://ollama.com/) with `qwen3:8b` by default and `bge-m3`
+running [Ollama](https://ollama.com/) with `qwen3.5:9b` by default and `bge-m3`
 for hybrid retrieval, or an explicitly configured Runpod generation endpoint.
 See the
 [backend guide](backend/README.md) for corpus setup, startup, an API example,

@@ -14,7 +14,7 @@ class OllamaStartupTests(unittest.TestCase):
 
     def test_wait_for_embedding_model_fails_if_model_is_missing(self):
         response = Mock()
-        response.json.return_value = {"models": [{"name": "qwen3:8b"}]}
+        response.json.return_value = {"models": [{"name": "qwen3.5:9b"}]}
         with (
             patch("backend.start.requests.get", return_value=response),
             self.assertRaisesRegex(RuntimeError, "bge-m3:latest"),

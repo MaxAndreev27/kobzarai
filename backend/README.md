@@ -8,7 +8,7 @@
 публічного тестування, а не для повноцінної production-системи.
 
 Потрібні Python 3.12, `uv` та корпус із репозиторію. За замовчуванням генерацію
-виконує локальний Ollama з `qwen3:8b`; альтернативно можна явно вибрати
+виконує локальний Ollama з `qwen3.5:9b`; альтернативно можна явно вибрати
 Runpod Serverless з vLLM. API використовує
 [`data/poems-uk-audited-v1.jsonl`](data/poems-uk-audited-v1.jsonl) — копію
 записів з УкрЛібу без помилково атрибутованого запису ID 3984. Кожен запис
@@ -44,7 +44,7 @@ uv run --project backend python -m backend.build_embedding_index --overwrite
 ### Вибір генератора
 
 Без налаштувань використовується Ollama за адресою
-`http://127.0.0.1:11434/api/chat` і модель `qwen3:8b`. Автоматичного
+`http://127.0.0.1:11434/api/chat` і модель `qwen3.5:9b`. Автоматичного
 перемикання між провайдерами немає. Щоб локально використовувати Runpod:
 
 1. Скопіюйте [`.env.example`](.env.example) у `backend/.env.runpod` та
@@ -52,7 +52,7 @@ uv run --project backend python -m backend.build_embedding_index --overwrite
    - `KOBZAR_GENERATION_PROVIDER=runpod`;
    - `RUNPOD_ENDPOINT_ID` — ID вашого Serverless endpoint;
    - `RUNPOD_API_KEY` — ключ Runpod, не токен Hugging Face;
-   - `RUNPOD_MODEL=qwen/qwen3-8b` — ім'я моделі, яке повертає vLLM;
+   - `RUNPOD_MODEL=qwen/qwen3.5-9b` — ім'я моделі, яке повертає vLLM;
      змініть його, якщо endpoint використовує інше ім'я.
 2. Запустіть із кореня:
 
@@ -177,7 +177,7 @@ Runpod використовує queue API `/run` і опитування `/statu
 
 Runpod отримує запит користувача і знайдені фрагменти корпусу; не надсилайте
 конфіденційні дані, якщо це неприйнятно. Налаштуйте endpoint на vLLM
-Qwen3-8B з контекстом 4096: генерація обмежена 160 токенами, thinking
+Qwen3.5-9B з контекстом 4096: генерація обмежена 160 токенами, thinking
 вимикається через `chat_template_kwargs`. API відхиляє неповні відповіді,
 неприпустиму довжину prompt та непорожній блок thinking. Ollama з `bge-m3`
 запускається в тому самому backend-контейнері й доступний тільки через

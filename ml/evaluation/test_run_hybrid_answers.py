@@ -128,7 +128,7 @@ class HybridAnswerTests(unittest.TestCase):
             version, tags, placement, response = (Mock() for _ in range(4))
             version.json.return_value = {"version": "test"}
             tags.json.return_value = {
-                "models": [{"name": "qwen3:8b", "digest": "digest"}]
+                "models": [{"name": "qwen3.5:9b", "digest": "digest"}]
             }
             placement.json.return_value = {
                 "models": [{"digest": "digest", "size_vram": 1}]

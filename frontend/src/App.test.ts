@@ -250,7 +250,7 @@ describe('chat form', () => {
         retrieval_status: 'not_found',
         answer: 'Загальна відповідь.',
         sources: [],
-        model: 'qwen3:8b',
+        model: 'qwen3.5:9b',
       }),
     }))
     const wrapper = mount(App)

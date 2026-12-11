@@ -1,4 +1,4 @@
-"""Replay hybrid retrieval results with Qwen3 to compare prompts and refusals."""
+"""Replay hybrid retrieval results with Qwen3.5 to compare prompts and refusals."""
 
 import argparse
 import hashlib
@@ -11,7 +11,7 @@ import requests
 import retrieval
 import run_ollama
 
-MODEL = "qwen3:8b"
+MODEL = "qwen3.5:9b"
 SYSTEM_PROMPT = (
     "Ти — ШІ-співрозмовник, натхненний Тарасом Шевченком, не історична особа. "
     "Відповідай українською коротко, одним-двома реченнями. "

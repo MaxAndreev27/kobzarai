@@ -247,7 +247,7 @@ class ApiTests(unittest.TestCase):
             "status": "COMPLETED",
             "output": [
                 {
-                    "model": "qwen/qwen3-8b",
+                    "model": "qwen/qwen3.5-9b",
                     "choices": [
                         {
                             "finish_reason": "stop",
@@ -287,7 +287,7 @@ class ApiTests(unittest.TestCase):
             "KOBZAR_GENERATION_PROVIDER": "runpod",
             "RUNPOD_ENDPOINT_ID": "endpoint",
             "RUNPOD_API_KEY": "secret",
-            "RUNPOD_MODEL": "qwen/qwen3-8b",
+            "RUNPOD_MODEL": "qwen/qwen3.5-9b",
         }
         submit = self.runpod_response({"id": "job-1", "status": "IN_QUEUE"})
         pending = self.runpod_response({"status": "IN_PROGRESS"})
@@ -333,7 +333,7 @@ class ApiTests(unittest.TestCase):
             )
         self.assertEqual(grounded.status_code, 200)
         self.assertEqual(grounded.json()["answer"], "Дніпро.")
-        self.assertEqual(grounded.json()["model"], "qwen/qwen3-8b")
+        self.assertEqual(grounded.json()["model"], "qwen/qwen3.5-9b")
         self.assertEqual(grounded.json()["sources"][0]["id"], 1)
         self.assertEqual(ungrounded.json()["status"], "ungrounded")
         self.assertEqual(source_only.json()["status"], "sources")
