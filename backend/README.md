@@ -52,7 +52,7 @@ uv run --project backend python -m backend.build_embedding_index --overwrite
    - `KOBZAR_GENERATION_PROVIDER=runpod`;
    - `RUNPOD_ENDPOINT_ID` — ID вашого Serverless endpoint;
    - `RUNPOD_API_KEY` — ключ Runpod, не токен Hugging Face;
-   - `RUNPOD_MODEL=qwen/qwen3.5-9b` — ім'я моделі, яке повертає vLLM;
+   - `RUNPOD_MODEL=Qwen/Qwen3.5-9B` — ім'я моделі, яке повертає vLLM;
      змініть його, якщо endpoint використовує інше ім'я.
 2. Запустіть із кореня:
 

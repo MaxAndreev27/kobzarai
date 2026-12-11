@@ -31,7 +31,7 @@ EMBEDDING_INDEX_PATH = Path(
 )
 MODEL = "qwen3.5:9b"
 OLLAMA_CHAT = "http://127.0.0.1:11434/api/chat"
-RUNPOD_MODEL = "qwen/qwen3.5-9b"
+RUNPOD_MODEL = "Qwen/Qwen3.5-9B"
 RUNPOD_WAIT_SECONDS = 360
 OPTIONS = {
     "num_ctx": 4096,
